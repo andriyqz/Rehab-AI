@@ -115,7 +115,7 @@ async function readErrorBody(response: Response): Promise<{ detail?: string; cod
 }
 
 const NETWORK_MESSAGE =
-  'Не вдалося з’єднатися з сервером AIRehab. Перевірте, чи backend запущений і доступний.'
+  'Не вдалося з’єднатися з AIRehab. Перевірте інтернет-з’єднання та спробуйте ще раз.'
 const SESSION_MESSAGE = 'Сесія завершилася. Увійдіть знову, щоб отримати доступ до профілю.'
 
 async function withAccessToken(headers: Headers): Promise<void> {

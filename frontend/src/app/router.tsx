@@ -13,6 +13,9 @@ import { PatientInvitationsPage } from '../pages/patient/PatientInvitationsPage'
 import { PatientTherapistsPage } from '../pages/patient/PatientTherapistsPage'
 import { PatientWorkspaceLayout } from '../pages/patient/PatientWorkspaceLayout'
 import { RegisterPage } from '../pages/RegisterPage'
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
+import { ResetPasswordPage } from '../pages/ResetPasswordPage'
+import { EmailConfirmationPage } from '../pages/EmailConfirmationPage'
 import { RoleRoute } from '../auth/RoleRoute'
 import { TherapistPatientsPage } from '../pages/therapist/TherapistPatientsPage'
 import { TherapistTodayPage } from '../pages/therapist/TherapistTodayPage'
@@ -49,6 +52,18 @@ export const router = createBrowserRouter([
       {
         path: 'register',
         element: <RegisterPage />,
+      },
+      {
+        path: 'forgot-password',
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: 'reset-password',
+        element: <ResetPasswordPage />,
+      },
+      {
+        path: 'confirm-email',
+        element: <EmailConfirmationPage />,
       },
       {
         path: 'pricing',

@@ -230,3 +230,5 @@ backend/tests/data/*.mov
 
 # Frontend source libraries (the Python-oriented 'lib/' rule above would hide them)
 !frontend/src/lib/
+
+.vscode/
