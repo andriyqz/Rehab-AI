@@ -75,6 +75,38 @@ tests/
 
 Воркер аналізу відео запускається окремо: `celery -A app.tasks.celery_app.celery_app worker --loglevel=info`.
 
+### Email для підтвердження та відновлення пароля
+
+Docker Compose читає налаштування backend із `backend/.env`. Створіть локальний файл із шаблону:
+
+```powershell
+Copy-Item backend\.env.example backend\.env
+```
+
+Для реальної відправки пошти задайте в `backend/.env`:
+
+```env
+EMAIL_DELIVERY=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=ваша-пошта@gmail.com
+SMTP_PASSWORD=пароль-застосунку-google-без-пробілів
+SMTP_FROM_EMAIL=та-сама-пошта@gmail.com
+SMTP_USE_TLS=true
+FRONTEND_URL=http://localhost:3000
+```
+
+Для Gmail потрібен пароль застосунку, а не пароль від Google-акаунта. Після зміни запустіть
+backend із кореня репозиторію: `docker compose up -d --build backend`. Якщо лишити
+`EMAIL_DELIVERY=console`, листи не надсилатимуться.
+
+Файл `backend/.env` ігнорується Git. Не додавайте паролі застосунків до репозиторію, README,
+листування чи `.env.example`. Не потрібно створювати окрему пошту для кожного розробника:
+команда може використовувати одну поштову скриньку Rehab-AI. Кожен розробник створює свій
+локальний `backend/.env` і отримує SMTP-логін та пароль застосунку через командний менеджер
+секретів. Для спільного чи production-середовища задавайте секрети в налаштуваннях платформи
+розгортання. Без SMTP-секретів backend запускається в режимі `console` і не надсилає листи.
+
 ### Налаштування
 
 Змінні середовища описані в [`.env.example`](.env.example). Основні:
@@ -87,6 +119,7 @@ tests/
 | `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS` | Тривалість access JWT (15 хв) і refresh-сесії (14 днів) |
 | `COOKIE_SECURE` | `false` для HTTP на localhost, `true` за HTTPS |
 | `JWT_ISSUER`, `JWT_AUDIENCE` | Значення `iss` і `aud` access-токенів |
+| `EMAIL_DELIVERY`, `SMTP_*`, `FRONTEND_URL` | Пошта підтвердження та відновлення пароля |
 | `S3_*`, `MAX_VIDEO_MB`, `MAX_VIDEO_SECONDS` | Сховище відео та його обмеження |
 | `PAYMENT_PROVIDER` | Провайдер оплати тарифів; зараз лише `mock` |
 
@@ -106,6 +139,10 @@ tests/
   вимагають коректного заголовка `Origin` (захист від CSRF).
 - `POST /api/v1/auth/change-password` вимагає поточний пароль, перевіряє новий за тією самою
   політикою, оновлює хеш і завершує всі інші сесії користувача.
+- `POST /api/v1/auth/password-reset/request` і `/password-reset/confirm` надсилають посилання
+  для відновлення пароля та зберігають новий пароль після перевірки одноразового посилання.
+- `POST /api/v1/auth/email-confirmation/request` і `/email-confirmation/confirm` надсилають
+  та перевіряють посилання для підтвердження пошти.
 - `POST /api/v1/auth/logout` видаляє поточний refresh-токен і очищує cookie.
 - `GET /api/v1/auth/me` повертає профіль. Пароль ніколи не потрапляє у відповідь.
 
@@ -132,6 +169,8 @@ IP+email і email окремо; реєстрація та оновлення с�
 | --- | --- | --- |
 | `POST /auth/register` | публічний | Реєстрація з роллю `patient` або `therapist`, повертає сесію |
 | `POST /auth/login` | публічний | Вхід за email і паролем, повертає сесію |
+| `POST /auth/password-reset/request`, `/auth/password-reset/confirm` | публічний | Запитати лист або підтвердити новий пароль |
+| `POST /auth/email-confirmation/request`, `/auth/email-confirmation/confirm` | публічний | Надіслати лист або підтвердити адресу |
 | `POST /auth/refresh` | cookie + `Origin` | Оновити access-токен, обертає refresh-cookie |
 | `POST /auth/logout` | cookie + `Origin` | Завершити поточну сесію, `204` |
 | `POST /auth/change-password` | будь-який | Змінити пароль і завершити інші сесії |

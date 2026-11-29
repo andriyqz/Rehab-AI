@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+import secrets
 
 from fastapi import HTTPException, status
 from sqlalchemy import update
@@ -20,8 +21,10 @@ from app.core.security import (
 )
 from app.models.patient import Patient
 from app.models.refresh_token import RefreshToken
+from app.models.auth_token import AuthToken
 from app.models.user import User
 from app.schemas.auth import AuthSession, RegisterRequest, UserRead
+from app.services.email import send_auth_email
 
 
 class InvalidCredentials(Exception):
@@ -66,6 +69,13 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
             status_code=status.HTTP_409_CONFLICT, detail="Email is already registered"
         ) from exc
     db.refresh(user)
+    token = _issue_auth_token(db, user, "email_confirmation")
+    send_auth_email(
+        user.email,
+        "Підтвердження пошти — AIRehab",
+        "/confirm-email",
+        token,
+    )
     return user
 
 
@@ -207,3 +217,91 @@ def change_password(
     db.query(RefreshToken).filter(RefreshToken.user_id == user.id).delete(synchronize_session=False)
     db.flush()
     return start_session(db, user)
+
+
+def _issue_auth_token(db: Session, user: User, purpose: str) -> str:
+    raw_token = secrets.token_urlsafe(32)
+    db.query(AuthToken).filter(
+        AuthToken.user_id == user.id,
+        AuthToken.purpose == purpose,
+        AuthToken.used_at.is_(None),
+    ).update({"used_at": datetime.now(UTC)}, synchronize_session=False)
+    db.add(
+        AuthToken(
+            user_id=user.id,
+            purpose=purpose,
+            token_hash=hash_refresh_token(raw_token),
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+    )
+    db.commit()
+    return raw_token
+
+
+def request_password_reset(db: Session, email: str) -> None:
+    user = db.query(User).filter(User.email == email).first()
+    if user is not None:
+        token = _issue_auth_token(db, user, "password_reset")
+        send_auth_email(
+            user.email,
+            "Відновлення пароля — AIRehab",
+            "/reset-password",
+            token,
+        )
+
+
+def request_email_confirmation(db: Session, email: str) -> None:
+    user = db.query(User).filter(User.email == email).first()
+    if user is not None and not user.email_confirmed:
+        token = _issue_auth_token(db, user, "email_confirmation")
+        send_auth_email(
+            user.email,
+            "Підтвердження пошти — AIRehab",
+            "/confirm-email",
+            token,
+        )
+
+
+def _consume_auth_token(db: Session, raw_token: str, purpose: str) -> User:
+    token = (
+        db.query(AuthToken)
+        .filter(
+            AuthToken.token_hash == hash_refresh_token(raw_token),
+            AuthToken.purpose == purpose,
+            AuthToken.used_at.is_(None),
+        )
+        .first()
+    )
+    if token is None or token.expires_at <= datetime.now(UTC):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The link is invalid or has expired",
+        )
+    user = db.get(User, token.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The link is invalid or has expired",
+        )
+    token.used_at = datetime.now(UTC)
+    return user
+
+
+def reset_password(db: Session, raw_token: str, new_password: str) -> None:
+    user = _consume_auth_token(db, raw_token, "password_reset")
+    _require_acceptable_password(new_password, user.email)
+    if verify_password(new_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The new password must differ from the current one",
+        )
+    user.password_hash = hash_password(new_password)
+    user.password_changed_at = datetime.now(UTC)
+    db.query(RefreshToken).filter(RefreshToken.user_id == user.id).delete(synchronize_session=False)
+    db.commit()
+
+
+def confirm_email(db: Session, raw_token: str) -> None:
+    user = _consume_auth_token(db, raw_token, "email_confirmation")
+    user.email_confirmed = True
+    db.commit()

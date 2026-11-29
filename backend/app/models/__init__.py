@@ -1,4 +1,5 @@
 from .assignment import Assignment
+from .auth_token import AuthToken
 from .exercise import Exercise
 from .exercise_version import ExerciseVersion
 from .help_request import HelpRequest
@@ -12,6 +13,7 @@ from .user import User
 
 __all__ = [
     'Assignment',
+    'AuthToken',
     'Exercise',
     'ExerciseVersion',
     'HelpRequest',

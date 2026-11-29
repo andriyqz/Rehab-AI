@@ -35,6 +35,9 @@ services:
     build:
       context: ./backend
     restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       APP_NAME: Rehab AI API
       ENVIRONMENT: local

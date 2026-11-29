@@ -46,6 +46,33 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(max_length=RAW_PASSWORD_MAX_LENGTH)
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(max_length=RAW_PASSWORD_MAX_LENGTH)
+
+
+class EmailConfirmationRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class EmailConfirmationConfirmRequest(BaseModel):
+    token: str = Field(min_length=32, max_length=256)
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -56,6 +83,7 @@ class UserRead(BaseModel):
     first_name: str | None = None
     last_name: str | None = None
     date_of_birth: date | None = None
+    email_confirmed: bool = False
 
 
 class AuthSession(BaseModel):

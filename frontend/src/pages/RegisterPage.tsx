@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import type { RegisterInput } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import { describeAuthError } from '../auth/messages'
@@ -13,6 +13,7 @@ const MIN_PASSWORD_LENGTH = 12
 export function RegisterPage() {
   const { authenticated, initError, register } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [role, setRole] = useState<RegisterInput['role']>('patient')
@@ -46,6 +47,7 @@ export function RegisterPage() {
         last_name: lastName.trim(),
         role,
       })
+      navigate('/confirm-email', { replace: true, state: { email: email.trim() } })
     } catch (error) {
       setActionError(describeAuthError(error, 'register'))
       setBusy(false)
@@ -61,7 +63,7 @@ export function RegisterPage() {
       asideTitle="Почніть реабілітацію з правильного доступу"
       asideText="Пацієнт і лікар отримують доступ до свого кабінету одразу після реєстрації."
       asidePoints={[
-        'Пароль зберігається лише у вигляді хешу',
+        'Доступ до кабінету захищено',
         'Кабінет лікаря доступний одразу після реєстрації',
       ]}
       footer={
@@ -75,7 +77,7 @@ export function RegisterPage() {
     >
       {initError && (
         <ErrorMessage
-          title="Сервер недоступний"
+          title="AIRehab тимчасово недоступний"
           message={initError}
           onRetry={() => window.location.reload()}
           retryLabel="Перевірити знову"
