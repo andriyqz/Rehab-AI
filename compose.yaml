@@ -1,28 +1,39 @@
-﻿name: rehab-ai
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in .env}
+
+x-backend-environment: &backend-environment
+  APP_NAME: ${APP_NAME:?Set APP_NAME in .env}
+  ENVIRONMENT: ${ENVIRONMENT:?Set ENVIRONMENT in .env}
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+  REDIS_URL: ${REDIS_URL:?Set REDIS_URL in .env}
+  CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:?Set COOKIE_SECURE in .env}
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?Set S3_ENDPOINT_URL in .env}
+  S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:?Set S3_PUBLIC_ENDPOINT_URL in .env}
+  S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+  S3_REGION: ${S3_REGION:?Set S3_REGION in .env}
 
 services:
   db:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE in .env}
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-rehab_ai}
-      POSTGRES_USER: ${POSTGRES_USER:-rehab}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rehab}
-    ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rehab} -d ${POSTGRES_DB:-rehab_ai}"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: ${REDIS_IMAGE:?Set REDIS_IMAGE in .env}
     restart: unless-stopped
-    ports:
-      - "${REDIS_PORT:-6380}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -32,29 +43,18 @@ services:
       retries: 10
 
   backend:
-    build:
-      context: ./backend
+    build: ./backend
     restart: unless-stopped
-    environment:
-      APP_NAME: Rehab AI API
-      ENVIRONMENT: local
-      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-me-0123456789abcdef}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rehab}:${POSTGRES_PASSWORD:-rehab}@db:5432/${POSTGRES_DB:-rehab_ai}
-      REDIS_URL: redis://redis:6379/0
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      S3_ENDPOINT_URL: http://s3:9000
-      S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:9000}
-      S3_BUCKET: ${S3_BUCKET:-rehab-videos}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+    environment: *backend-environment
     ports:
-      - "${BACKEND_PORT:-8001}:8000"
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${BACKEND_PORT:?Set BACKEND_PORT in .env}:8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
     healthcheck:
       test:
         [
@@ -69,22 +69,11 @@ services:
       start_period: 20s
 
   celery-worker:
-    build:
-      context: ./backend
+    build: ./backend
     restart: unless-stopped
     command: ["celery", "-A", "app.tasks.celery_app.celery_app", "worker", "--loglevel=info"]
     environment:
-      APP_NAME: Rehab AI API
-      ENVIRONMENT: local
-      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-me-0123456789abcdef}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rehab}:${POSTGRES_PASSWORD:-rehab}@db:5432/${POSTGRES_DB:-rehab_ai}
-      REDIS_URL: redis://redis:6379/0
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      S3_ENDPOINT_URL: http://s3:9000
-      S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:9000}
-      S3_BUCKET: ${S3_BUCKET:-rehab-videos}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      <<: *backend-environment
       SKIP_DB_INIT: "1"
     depends_on:
       backend:
@@ -96,10 +85,10 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8001}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:?Set VITE_API_BASE_URL in .env}
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${FRONTEND_PORT:?Set FRONTEND_PORT in .env}:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -111,38 +100,43 @@ services:
       target: test
 
   s3:
-    image: rustfs/rustfs:latest
+    image: ${S3_IMAGE:?Set S3_IMAGE in .env}
     restart: unless-stopped
     environment:
-      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
-    command: /data
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      RUSTFS_REGION: ${S3_REGION:?Set S3_REGION in .env}
     ports:
-      - "${S3_PORT:-9000}:9000"
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${S3_PORT:?Set S3_PORT in .env}:9000"
     volumes:
       - s3_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   s3-init:
-    image: amazon/aws-cli:latest
+    image: ${AWS_CLI_IMAGE:?Set AWS_CLI_IMAGE in .env}
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-minioadmin}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-minioadmin}
-      AWS_DEFAULT_REGION: us-east-1
-    volumes:
-      - ./cors.json:/cors.json:ro
-    entrypoint: >
-      /bin/sh -c "
-      for i in 1 2 3 4 5 6 7 8 9 10; do
-        if aws --endpoint-url http://s3:9000 s3 mb s3://${S3_BUCKET:-rehab-videos} ||
-          aws --endpoint-url http://s3:9000 s3api head-bucket --bucket ${S3_BUCKET:-rehab-videos}; then
-          aws --endpoint-url http://s3:9000 s3api put-bucket-cors --bucket ${S3_BUCKET:-rehab-videos} --cors-configuration file:///cors.json;
-          exit $?;
-        fi;
-        sleep 2;
-      done; exit 1
-      "
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      AWS_DEFAULT_REGION: ${S3_REGION:?Set S3_REGION in .env}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?Set S3_ENDPOINT_URL in .env}
+      S3_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if ! aws --endpoint-url "$$S3_ENDPOINT_URL" s3api head-bucket --bucket "$$S3_BUCKET" >/dev/null 2>&1; then
+          aws --endpoint-url "$$S3_ENDPOINT_URL" s3 mb "s3://$$S3_BUCKET"
+        fi
+        aws --endpoint-url "$$S3_ENDPOINT_URL" s3api put-bucket-cors --bucket "$$S3_BUCKET" \
+          --cors-configuration "CORSRules=[{AllowedOrigins=[$$CORS_ORIGINS],AllowedMethods=[GET,HEAD,POST],AllowedHeaders=[*],ExposeHeaders=[ETag],MaxAgeSeconds=3000}]"
 
 volumes:
   postgres_data:
