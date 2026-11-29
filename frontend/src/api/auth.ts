@@ -40,10 +40,7 @@ export function requestPasswordReset(email: string): Promise<AuthMessage> {
   )
 }
 
-export function confirmPasswordReset(
-  token: string,
-  newPassword: string,
-): Promise<AuthMessage> {
+export function confirmPasswordReset(token: string, newPassword: string): Promise<AuthMessage> {
   return apiRequest<AuthMessage>(
     '/api/v1/auth/password-reset/confirm',
     { method: 'POST', body: JSON.stringify({ token, new_password: newPassword }) },

@@ -9,9 +9,10 @@ export function EmailConfirmationPage() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const token = searchParams.get('token') ?? ''
-  const email = typeof location.state === 'object' && location.state && 'email' in location.state
-    ? String(location.state.email)
-    : ''
+  const email =
+    typeof location.state === 'object' && location.state && 'email' in location.state
+      ? String(location.state.email)
+      : ''
   const [busy, setBusy] = useState(Boolean(token))
   const [confirmed, setConfirmed] = useState(false)
   const [resent, setResent] = useState(false)
