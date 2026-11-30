@@ -28,6 +28,42 @@ export interface RegisterInput {
   role: 'patient' | 'therapist'
 }
 
+export interface AuthMessage {
+  message: string
+}
+
+export function requestPasswordReset(email: string): Promise<AuthMessage> {
+  return apiRequest<AuthMessage>(
+    '/api/v1/auth/password-reset/request',
+    { method: 'POST', body: JSON.stringify({ email }) },
+    { authenticated: false },
+  )
+}
+
+export function confirmPasswordReset(token: string, newPassword: string): Promise<AuthMessage> {
+  return apiRequest<AuthMessage>(
+    '/api/v1/auth/password-reset/confirm',
+    { method: 'POST', body: JSON.stringify({ token, new_password: newPassword }) },
+    { authenticated: false },
+  )
+}
+
+export function requestEmailConfirmation(email: string): Promise<AuthMessage> {
+  return apiRequest<AuthMessage>(
+    '/api/v1/auth/email-confirmation/request',
+    { method: 'POST', body: JSON.stringify({ email }) },
+    { authenticated: false },
+  )
+}
+
+export function confirmEmail(token: string): Promise<AuthMessage> {
+  return apiRequest<AuthMessage>(
+    '/api/v1/auth/email-confirmation/confirm',
+    { method: 'POST', body: JSON.stringify({ token }) },
+    { authenticated: false },
+  )
+}
+
 // The refresh cookie travels only on the /auth requests that set, use or clear it.
 const WITH_COOKIE = { credentials: 'include' } as const
 

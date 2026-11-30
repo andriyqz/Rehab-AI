@@ -41,7 +41,7 @@ export function LoginPage() {
       description="Увійдіть, щоб відкрити свій профіль, план реабілітації та результати занять."
       icon={<LockIcon />}
       asideTitle="Один захищений вхід до всіх даних"
-      asideText="Пароль зберігається лише у вигляді хешу, а сесія захищена короткоживучими токенами."
+      asideText="Доступ до кабінету захищений і завершується після виходу."
       asidePoints={[
         'Сесія завершується, коли ви виходите',
         'Після кількох невдалих спроб вхід тимчасово блокується',
@@ -57,7 +57,7 @@ export function LoginPage() {
     >
       {initError && (
         <ErrorMessage
-          title="Сервер недоступний"
+          title="AIRehab тимчасово недоступний"
           message={initError}
           onRetry={() => window.location.reload()}
           retryLabel="Перевірити знову"
@@ -90,6 +90,10 @@ export function LoginPage() {
             required
           />
         </label>
+
+        <Link to="/forgot-password" className="text-link auth-forgot-link">
+          Забули пароль?
+        </Link>
 
         <button
           type="submit"

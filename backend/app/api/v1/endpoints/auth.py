@@ -12,7 +12,11 @@ from app.models.user import User
 from app.schemas.auth import (
     AuthSession,
     ChangePasswordRequest,
+    EmailConfirmationConfirmRequest,
+    EmailConfirmationRequest,
     LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     RegisterRequest,
     UserRead,
 )
@@ -185,6 +189,42 @@ def change_password(
     _set_refresh_cookie(response, refresh_token)
     _no_store(response)
     return session
+
+
+@router.post("/password-reset/request", status_code=status.HTTP_200_OK)
+def password_reset_request(
+    payload: PasswordResetRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    auth_service.request_password_reset(db, payload.email)
+    return {"message": "If an account exists for this email, a reset link will be sent"}
+
+
+@router.post("/password-reset/confirm", status_code=status.HTTP_200_OK)
+def password_reset_confirm(
+    payload: PasswordResetConfirmRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    auth_service.reset_password(db, payload.token, payload.new_password)
+    return {"message": "Password updated"}
+
+
+@router.post("/email-confirmation/request", status_code=status.HTTP_200_OK)
+def email_confirmation_request(
+    payload: EmailConfirmationRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    auth_service.request_email_confirmation(db, payload.email)
+    return {"message": "If an account needs confirmation, a link will be sent"}
+
+
+@router.post("/email-confirmation/confirm", status_code=status.HTTP_200_OK)
+def email_confirmation_confirm(
+    payload: EmailConfirmationConfirmRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    auth_service.confirm_email(db, payload.token)
+    return {"message": "Email confirmed"}
 
 
 @router.get("/me", response_model=UserRead)

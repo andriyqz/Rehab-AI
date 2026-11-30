@@ -68,6 +68,13 @@ class User(Base):
         nullable=True,
     )
 
+    email_confirmed: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+        nullable=False,
+    )
+
     role: Mapped[str] = mapped_column(
         String(20),
         nullable=False,

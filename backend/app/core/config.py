@@ -67,6 +67,15 @@ class Settings(BaseSettings):
     refresh_max_per_ip: int = 120
     refresh_window_seconds: int = 900
 
+    frontend_url: str = "http://localhost:3000"
+    email_delivery: str = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "no-reply@localhost"
+    smtp_use_tls: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

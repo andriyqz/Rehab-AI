@@ -14,6 +14,14 @@ x-backend-environment: &backend-environment
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
   S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
   S3_REGION: ${S3_REGION:?Set S3_REGION in .env}
+  FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL in .env}
+  EMAIL_DELIVERY: ${EMAIL_DELIVERY:?Set EMAIL_DELIVERY in .env}
+  SMTP_HOST: ${SMTP_HOST-}
+  SMTP_PORT: ${SMTP_PORT-587}
+  SMTP_USERNAME: ${SMTP_USERNAME-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD-}
+  SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL-no-reply@localhost}
+  SMTP_USE_TLS: ${SMTP_USE_TLS-true}
 
 services:
   db:
