@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.config import settings
-from app.core.security import create_access_token, hash_refresh_token
+from app.core.security import create_access_token, create_sign_up_token, hash_refresh_token
 from app.models.patient import Patient
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
@@ -21,6 +21,10 @@ def register_payload(**overrides) -> dict:
         "role": "patient",
     }
     payload.update(overrides)
+    # Sign-up needs the token that confirming the email with a code gives.
+    payload.setdefault(
+        "email_token", create_sign_up_token(str(payload["email"]).strip().lower())
+    )
     return payload
 
 

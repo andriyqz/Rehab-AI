@@ -134,6 +134,8 @@ vi.mock('../api/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/auth')>()),
   fetchCurrentUser: vi.fn(),
   changePassword: vi.fn(),
+  requestSignUpCode: vi.fn().mockResolvedValue({ message: 'ok' }),
+  verifySignUpCode: vi.fn().mockResolvedValue({ email_token: 'confirmed-token' }),
 }))
 
 vi.mock('../auth/session', async (importOriginal) => ({
@@ -466,9 +468,14 @@ describe('Login page', () => {
 })
 
 async function fillRegistration(user: ReturnType<typeof userEvent.setup>, password: string) {
+  // The email is confirmed with the code from the letter first.
+  await user.type(screen.getByLabelText('Email'), 'olena@example.com')
+  await user.click(screen.getByRole('button', { name: 'Надіслати код підтвердження' }))
+  await user.type(await screen.findByLabelText('Код із листа'), '123456')
+  await user.click(screen.getByRole('button', { name: 'Підтвердити код' }))
+  await screen.findByText('Пошту підтверджено.')
   await user.type(screen.getByLabelText('Ім’я'), ' Олена ')
   await user.type(screen.getByLabelText('Прізвище'), 'Коваль')
-  await user.type(screen.getByLabelText('Email'), 'olena@example.com')
   await user.type(screen.getByLabelText(/^Пароль/), password)
 }
 
@@ -492,6 +499,7 @@ describe('Register page', () => {
 
     expect(auth.register).toHaveBeenCalledWith({
       email: 'olena@example.com',
+      email_token: 'confirmed-token',
       password: 'correct-horse-battery',
       first_name: 'Олена',
       last_name: 'Коваль',

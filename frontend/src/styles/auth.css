@@ -94,6 +94,23 @@
   font-size: 1rem;
 }
 
+/* ---------- Registration: email confirmation step ---------- */
+
+.form-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A link-looking action inside a sentence ("Змінити пошту"). */
+button.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* ---------- Registration role choice ---------- */
 
 .role-choice {

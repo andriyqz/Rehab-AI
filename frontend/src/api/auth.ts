@@ -23,6 +23,8 @@ export interface AuthSession {
 
 export interface RegisterInput {
   email: string
+  /** From verifySignUpCode: proof that the email was confirmed with the code. */
+  email_token: string
   password: string
   first_name: string
   last_name: string
@@ -31,6 +33,24 @@ export interface RegisterInput {
 
 export interface AuthMessage {
   message: string
+}
+
+/** Sign-up, step 1: email a 6-digit code to the address. */
+export function requestSignUpCode(email: string): Promise<AuthMessage> {
+  return apiRequest<AuthMessage>(
+    '/api/v1/auth/sign-up/code',
+    { method: 'POST', body: JSON.stringify({ email }) },
+    { authenticated: false },
+  )
+}
+
+/** Sign-up, step 2: the code from the email; returns the token sign-up requires. */
+export function verifySignUpCode(email: string, code: string): Promise<{ email_token: string }> {
+  return apiRequest<{ email_token: string }>(
+    '/api/v1/auth/sign-up/verify',
+    { method: 'POST', body: JSON.stringify({ email, code }) },
+    { authenticated: false },
+  )
 }
 
 export function requestPasswordReset(email: string): Promise<AuthMessage> {
