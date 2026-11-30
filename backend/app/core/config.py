@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # Emails with a link (confirmation, password reset): one per address a minute, a few an
     # hour, and a cap per IP so nobody can flood other people's inboxes from our address.
     auth_email_cooldown_seconds: int = 60
+    # Sign-up: a 6-digit code by email proves the address before the account exists.
+    sign_up_code_ttl_minutes: int = 15
+    sign_up_code_max_attempts: int = 5
+    sign_up_token_minutes: int = 30
+    sign_up_verify_max_per_ip_per_hour: int = 60
     auth_email_max_per_hour: int = 5
     auth_email_max_per_ip_per_hour: int = 20
     refresh_max_per_ip: int = 120

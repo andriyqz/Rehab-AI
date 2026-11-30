@@ -86,7 +86,7 @@ export function EmailConfirmationPage() {
           {email && (
             <button
               type="button"
-              className="button button--secondary button--lg button--block"
+              className="button button--ghost button--lg button--block"
               onClick={resend}
               disabled={busy || cooldown.secondsLeft > 0}
             >

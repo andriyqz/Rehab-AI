@@ -110,6 +110,40 @@ def decode_access_token(token: str) -> dict:
     return claims
 
 
+SIGN_UP_TOKEN_TYPE = "sign_up"
+
+
+def create_sign_up_token(email: str) -> str:
+    """Proof that ``email`` was confirmed with a code; required to create the account."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": email,
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.sign_up_token_minutes),
+        "typ": SIGN_UP_TOKEN_TYPE,
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm="HS256")
+
+
+def read_sign_up_token(token: str) -> str | None:
+    """The confirmed email, or None for anything that is not a valid sign-up token."""
+    try:
+        claims = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=["HS256"],
+            issuer=settings.jwt_issuer,
+            audience=settings.jwt_audience,
+        )
+    except jwt.InvalidTokenError:
+        return None
+    if claims.get("typ") != SIGN_UP_TOKEN_TYPE:
+        return None
+    return claims.get("sub")
+
+
 def new_refresh_token() -> tuple[str, str]:
     """A random refresh token and the hash that is stored instead of it."""
     raw = secrets.token_urlsafe(48)

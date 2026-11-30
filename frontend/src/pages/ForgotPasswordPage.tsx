@@ -57,7 +57,7 @@ export function ForgotPasswordPage() {
           <p>Якщо цей обліковий запис існує, ми надіслали посилання для зміни пароля.</p>
           <button
             type="button"
-            className="button button--secondary button--block"
+            className="button button--ghost button--block"
             onClick={() => void send()}
             disabled={busy || cooldown.secondsLeft > 0}
           >

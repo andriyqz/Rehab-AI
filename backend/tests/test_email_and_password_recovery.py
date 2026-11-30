@@ -6,6 +6,7 @@ from app.core.rate_limit import get_rate_limiter
 from app.main import app
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+from app.core.security import create_sign_up_token
 from app.services import auth as auth_service
 
 PASSWORD = "correct-horse-battery-staple"
@@ -45,6 +46,7 @@ def register(api, email="ivan@example.com"):
             "first_name": "Ivan",
             "last_name": "Petrenko",
             "role": "patient",
+            "email_token": create_sign_up_token(email),
         },
     )
     assert response.status_code == 201
@@ -59,28 +61,39 @@ def reset_request(api, email="ivan@example.com"):
     return api.post("/api/v1/auth/password-reset/request", json={"email": email})
 
 
-def test_sign_up_sends_a_confirmation_link_that_confirms_the_email(api, db_session, mails):
+def unconfirm(db_session):
+    """An account from before sign-up required a confirmed email."""
+    user = db_session.query(User).one()
+    user.email_confirmed = False
+    db_session.commit()
+
+
+def test_sign_up_needs_no_confirmation_link_any_more(api, mails):
     session = register(api)
 
-    assert session["user"]["email_confirmed"] is False
-    assert [(mail["to"], mail["path"]) for mail in mails] == [
-        ("ivan@example.com", "/confirm-email")
-    ]
-    response = api.post(
-        "/api/v1/auth/email-confirmation/confirm", json={"token": mails[0]["token"]}
-    )
+    assert session["user"]["email_confirmed"] is True
+    assert mails == []
 
-    assert response.status_code == 200
+
+def test_an_older_unconfirmed_account_confirms_its_email_by_link(api, db_session, mails):
+    register(api)
+    unconfirm(db_session)
+
+    assert confirmation(api).status_code == 200
+    token = mails[0]["token"]
+    assert api.post("/api/v1/auth/email-confirmation/confirm", json={"token": token}).status_code == 200
+    db_session.expire_all()
     assert db_session.query(User).one().email_confirmed is True
     # The link works once.
-    again = api.post("/api/v1/auth/email-confirmation/confirm", json={"token": mails[0]["token"]})
-    assert again.status_code == 400
+    assert api.post("/api/v1/auth/email-confirmation/confirm", json={"token": token}).status_code == 400
 
 
-def test_a_new_confirmation_link_replaces_the_old_one(api, mails):
+def test_a_new_confirmation_link_replaces_the_old_one(api, db_session, mails):
     register(api)
-    wait_out_the_minute()
+    unconfirm(db_session)
 
+    assert confirmation(api).status_code == 200
+    wait_out_the_minute()
     assert confirmation(api).status_code == 200
     old, new = mails[0]["token"], mails[1]["token"]
 
@@ -120,8 +133,10 @@ def test_an_unknown_email_gets_the_same_answer_and_no_email(api, mails):
     assert [mail["to"] for mail in mails] == [known]
 
 
-def test_another_email_can_be_asked_for_only_after_a_minute(api, mails):
+def test_another_email_can_be_asked_for_only_after_a_minute(api, db_session, mails):
     register(api)
+    unconfirm(db_session)
+    assert confirmation(api).status_code == 200
 
     response = confirmation(api)
 
@@ -157,8 +172,10 @@ def test_one_computer_cannot_flood_many_addresses(api, mails):
     assert reset_request(api, "person20@example.com").status_code == 429
 
 
-def test_the_reset_and_confirmation_limits_are_separate(api, mails):
+def test_the_reset_and_confirmation_limits_are_separate(api, db_session, mails):
     register(api)
+    unconfirm(db_session)
+    assert confirmation(api).status_code == 200
 
-    # The confirmation email was just sent, yet a password reset may still be asked for.
+    # A confirmation email was just sent, yet a password reset may still be asked for.
     assert reset_request(api).status_code == 200

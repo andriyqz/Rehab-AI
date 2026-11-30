@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from app.core.config import BACKEND_DIR, settings
 from app.core.roles import Role
-from app.core.security import hash_password, password_problem
+from app.core.security import create_sign_up_token, hash_password, password_problem
 from app.core.timezones import app_today
 from app.db.session import SessionLocal
 from app.models import Assignment, Exercise, Patient, User
@@ -46,6 +46,8 @@ def _local_demo_video(filename: str) -> tuple[Path, str]:
 def _demo_user(email: str, first_name: str, last_name: str, role: Role) -> User:
     account = RegisterRequest(
         email=email,
+        # The demo addresses are examples nobody can open, so they are confirmed by the seed.
+        email_token=create_sign_up_token(email.strip().lower()),
         first_name=first_name,
         last_name=last_name,
         role=role.value,
@@ -93,7 +95,10 @@ def main() -> None:
             name="Демонстраційна вправа",
             creator=doctor,
             reference_video_key=video_key,
-            body_parts=[BodyPart.left_leg.value, BodyPart.right_leg.value],
+            # The default demo video is a squat filmed from the right side: the left leg is
+            # mostly hidden, so judging both legs would ask every side-view recording to be
+            # re-recorded.
+            body_parts=[BodyPart.right_leg.value],
         )
         db.add_all([patient, exercise])
         db.flush()

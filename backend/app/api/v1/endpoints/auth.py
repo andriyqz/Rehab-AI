@@ -1,12 +1,13 @@
 import hashlib
 
+import redis
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import client_ip, get_current_active_user, require_trusted_origin
 from app.core.config import settings
-from app.core.rate_limit import RateLimiter, get_rate_limiter, too_many_requests
+from app.core.rate_limit import RateLimiter, get_rate_limiter, get_redis, too_many_requests
 from app.db.dependencies import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -18,9 +19,13 @@ from app.schemas.auth import (
     PasswordResetConfirmRequest,
     PasswordResetRequest,
     RegisterRequest,
+    SignUpCodeRequest,
+    SignUpCodeVerify,
+    SignUpEmailToken,
     UserRead,
 )
 from app.services import auth as auth_service
+from app.services import sign_up as sign_up_service
 
 router = APIRouter()
 
@@ -80,6 +85,38 @@ def _limit_auth_email(
     limiter.hit(per_ip, 3600)
 
 
+@router.post("/sign-up/code", status_code=status.HTTP_200_OK)
+def sign_up_code(
+    payload: SignUpCodeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    store: redis.Redis = Depends(get_redis),
+) -> dict[str, str]:
+    """Step 1 of sign-up: email a 6-digit code to the address."""
+    _limit_auth_email(limiter, request, "sign_up", payload.email)
+    sign_up_service.request_code(db, store, payload.email)
+    return {"message": "If this email can be used, a code has been sent"}
+
+
+@router.post("/sign-up/verify", response_model=SignUpEmailToken)
+def sign_up_verify(
+    payload: SignUpCodeVerify,
+    request: Request,
+    limiter: RateLimiter = Depends(get_rate_limiter),
+    store: redis.Redis = Depends(get_redis),
+) -> SignUpEmailToken:
+    """Step 2: the code from the email; returns the token that sign-up requires."""
+    if (
+        limiter.hit(f"signup:verify:ip:{client_ip(request)}", 3600)
+        > settings.sign_up_verify_max_per_ip_per_hour
+    ):
+        raise too_many_requests(3600)
+    return SignUpEmailToken(
+        email_token=sign_up_service.verify_code(store, payload.email, payload.code)
+    )
+
+
 @router.post("/register", response_model=AuthSession, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest,
@@ -95,8 +132,6 @@ def register(
         raise too_many_requests(settings.register_window_seconds)
 
     user = auth_service.register_user(db, payload)
-    # Sign-up sends the first confirmation email: "send again" waits like any other request.
-    _limit_auth_email(limiter, request, "email_confirmation", user.email, check=False)
     session, refresh_token = auth_service.start_session(db, user)
     _set_refresh_cookie(response, refresh_token)
     _no_store(response)

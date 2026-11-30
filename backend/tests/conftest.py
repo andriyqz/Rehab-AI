@@ -28,7 +28,7 @@ def _test_database_url() -> str:
 settings.database_url = _test_database_url()
 
 from app.api.deps import get_current_active_user  # noqa: E402
-from app.core.rate_limit import RateLimiter, get_rate_limiter  # noqa: E402
+from app.core.rate_limit import RateLimiter, get_rate_limiter, get_redis  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.core.timezones import app_today  # noqa: E402
 from app.db.base import Base  # noqa: E402
@@ -119,8 +119,10 @@ def clean_database(request: pytest.FixtureRequest):
 
 @pytest.fixture
 def api():
-    limiter = RateLimiter(fakeredis.FakeRedis())
+    store = fakeredis.FakeRedis()
+    limiter = RateLimiter(store)
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
+    app.dependency_overrides[get_redis] = lambda: store
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

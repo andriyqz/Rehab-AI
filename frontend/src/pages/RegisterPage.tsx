@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import type { RegisterInput } from '../api/auth'
+import { requestSignUpCode, verifySignUpCode, type RegisterInput } from '../api/auth'
+import { ApiError } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 import { describeAuthError } from '../auth/messages'
+import { describeCodeError } from '../auth/signUpCodeMessages'
 import { readReturnPath } from '../auth/returnPath'
 import { AuthLayout } from '../components/AuthLayout'
 import { ErrorMessage } from '../components/ErrorMessage'
-import { CheckIcon, HeartPulseIcon, UserIcon } from '../components/Icons'
+import { CheckIcon, HeartPulseIcon, MailIcon, UserIcon } from '../components/Icons'
+import { EMAIL_RESEND_SECONDS, formatWait, useCooldown, waitAfter } from '../lib/useCooldown'
 
 const MIN_PASSWORD_LENGTH = 12
 
@@ -21,6 +24,13 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
+  // Email confirmation comes first: a code is sent, and only a confirmed email can sign up.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null)
+  const [code, setCode] = useState('')
+  const [emailToken, setEmailToken] = useState<string | null>(null)
+  const [codeBusy, setCodeBusy] = useState(false)
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const cooldown = useCooldown()
 
   const returnPath = readReturnPath(location.state)
 
@@ -28,9 +38,65 @@ export function RegisterPage() {
     return <Navigate to={returnPath} replace />
   }
 
+  const trimmedEmail = email.trim()
+  const confirmed = emailToken !== null
+
+  const sendCode = async () => {
+    if (!trimmedEmail || cooldown.secondsLeft > 0) return
+    setCodeBusy(true)
+    setCodeError(null)
+    try {
+      await requestSignUpCode(trimmedEmail)
+      setCodeSentTo(trimmedEmail)
+      setCode('')
+      cooldown.start(EMAIL_RESEND_SECONDS)
+    } catch (error) {
+      const wait = waitAfter(error)
+      if (wait !== null) {
+        cooldown.start(wait)
+        setCodeSentTo(trimmedEmail)
+        setCodeError(`Код уже надіслано. Новий можна попросити через ${formatWait(wait)}.`)
+      } else {
+        setCodeError(
+          error instanceof ApiError ? error.message : 'Не вдалося надіслати код. Спробуйте ще раз.',
+        )
+      }
+    } finally {
+      setCodeBusy(false)
+    }
+  }
+
+  const checkCode = async () => {
+    if (!codeSentTo || code.length !== 6) return
+    setCodeBusy(true)
+    setCodeError(null)
+    try {
+      const { email_token } = await verifySignUpCode(codeSentTo, code)
+      setEmailToken(email_token)
+    } catch (error) {
+      setCodeError(describeCodeError(error))
+    } finally {
+      setCodeBusy(false)
+    }
+  }
+
+  const changeEmail = () => {
+    setEmailToken(null)
+    setCodeSentTo(null)
+    setCode('')
+    setCodeError(null)
+    // The server counts the pause per address; for the same address it still says how long.
+    cooldown.start(0)
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setActionError(null)
+
+    if (!emailToken || !codeSentTo) {
+      setActionError('Спершу підтвердьте пошту кодом із листа.')
+      return
+    }
 
     if (password.length < MIN_PASSWORD_LENGTH) {
       setActionError(`Пароль має містити щонайменше ${MIN_PASSWORD_LENGTH} символів.`)
@@ -41,14 +107,17 @@ export function RegisterPage() {
 
     try {
       await register({
-        email: email.trim(),
+        email: codeSentTo,
+        email_token: emailToken,
         password,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
         role,
       })
-      navigate('/confirm-email', { replace: true, state: { email: email.trim() } })
+      navigate(returnPath, { replace: true })
     } catch (error) {
+      // An expired confirmation (it lasts 30 minutes) means confirming the email again.
+      if (error instanceof ApiError && error.status === 400) changeEmail()
       setActionError(describeAuthError(error, 'register'))
       setBusy(false)
     }
@@ -158,6 +227,96 @@ export function RegisterPage() {
           )}
         </div>
 
+        <fieldset className="role-choice form-step" aria-labelledby="email-step-title">
+          <legend id="email-step-title" className="role-choice__legend">
+            Підтвердіть пошту
+          </legend>
+          <label className="form-field">
+            <span>Email</span>
+            <input
+              type="email"
+              name="email"
+              autoComplete="username"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.currentTarget.value)
+                if (codeSentTo) changeEmail()
+              }}
+              readOnly={confirmed}
+              required
+            />
+          </label>
+          {!codeSentTo && (
+            <p className="form-field__hint">
+              Ми надішлемо на цю пошту код із 6 цифр. Без підтвердження зареєструватися не можна.
+            </p>
+          )}
+
+          {confirmed ? (
+            <div className="info-note" role="status">
+              <strong>Пошту підтверджено.</strong> Заповніть решту даних і завершіть реєстрацію.{' '}
+              <button type="button" className="text-link" onClick={changeEmail}>
+                Змінити пошту
+              </button>
+            </div>
+          ) : codeSentTo ? (
+            <>
+              <label className="form-field">
+                <span>Код із листа</span>
+                <input
+                  type="text"
+                  name="one-time-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(event) =>
+                    setCode(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                />
+              </label>
+              <p className="form-field__hint">
+                Ми надіслали код на {codeSentTo}. Він дійсний 15 хвилин.
+              </p>
+              {codeError && <ErrorMessage title="Пошту не підтверджено" message={codeError} />}
+              <div className="form-row">
+                <button
+                  type="button"
+                  className="button button--primary button--block"
+                  onClick={() => void checkCode()}
+                  disabled={codeBusy || code.length !== 6}
+                >
+                  <CheckIcon aria-hidden="true" />
+                  Підтвердити код
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost button--block"
+                  onClick={() => void sendCode()}
+                  disabled={codeBusy || cooldown.secondsLeft > 0}
+                >
+                  {cooldown.secondsLeft > 0
+                    ? `Новий код через ${formatWait(cooldown.secondsLeft)}`
+                    : 'Надіслати новий код'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {codeError && <ErrorMessage title="Код не надіслано" message={codeError} />}
+              <button
+                type="button"
+                className="button button--ghost button--block"
+                onClick={() => void sendCode()}
+                disabled={codeBusy || !trimmedEmail || cooldown.secondsLeft > 0}
+              >
+                <MailIcon aria-hidden="true" />
+                {codeBusy ? 'Надсилаємо код…' : 'Надіслати код підтвердження'}
+              </button>
+            </>
+          )}
+        </fieldset>
+
         <div className="form-row">
           <label className="form-field">
             <span>Ім’я</span>
@@ -187,18 +346,6 @@ export function RegisterPage() {
         </div>
 
         <label className="form-field">
-          <span>Email</span>
-          <input
-            type="email"
-            name="email"
-            autoComplete="username"
-            value={email}
-            onChange={(event) => setEmail(event.currentTarget.value)}
-            required
-          />
-        </label>
-
-        <label className="form-field">
           <span>Пароль</span>
           <input
             type="password"
@@ -217,7 +364,7 @@ export function RegisterPage() {
         <button
           type="submit"
           className="button button--primary button--lg button--block"
-          disabled={busy || Boolean(initError)}
+          disabled={busy || Boolean(initError) || !confirmed}
         >
           {busy ? (
             <span className="spinner spinner--sm" aria-hidden="true" />

@@ -40,7 +40,7 @@ export function EmailConfirmationNotice({ email }: { email: string }) {
         {message && <p role="status">{message}</p>}
         <button
           type="button"
-          className="button button--secondary button--sm"
+          className="button button--ghost button--sm"
           onClick={() => void send()}
           disabled={busy || cooldown.secondsLeft > 0}
         >

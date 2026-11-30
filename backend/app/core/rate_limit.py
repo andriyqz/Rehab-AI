@@ -53,11 +53,20 @@ def too_many_requests(retry_after: int) -> HTTPException:
     )
 
 
+_redis: redis.Redis | None = None
 _limiter: RateLimiter | None = None
+
+
+def get_redis() -> redis.Redis:
+    """The shared Redis connection for short-lived state (limits, sign-up codes)."""
+    global _redis
+    if _redis is None:
+        _redis = redis.Redis.from_url(settings.redis_url, socket_timeout=2)
+    return _redis
 
 
 def get_rate_limiter() -> RateLimiter:
     global _limiter
     if _limiter is None:
-        _limiter = RateLimiter(redis.Redis.from_url(settings.redis_url, socket_timeout=2))
+        _limiter = RateLimiter(get_redis())
     return _limiter

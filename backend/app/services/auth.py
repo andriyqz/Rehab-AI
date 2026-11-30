@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.roles import Role
 from app.core.security import (
+    read_sign_up_token,
     DUMMY_PASSWORD_HASH,
     create_access_token,
     hash_password,
@@ -46,6 +47,11 @@ def _require_acceptable_password(password: str, email: str) -> None:
 
 def register_user(db: Session, payload: RegisterRequest) -> User:
     _require_acceptable_password(payload.password, payload.email)
+    if read_sign_up_token(payload.email_token) != payload.email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Confirm your email with the code first",
+        )
 
     if db.query(User.id).filter(User.email == payload.email).first() is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
@@ -56,6 +62,8 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
         role=payload.role,
         first_name=payload.first_name,
         last_name=payload.last_name,
+        # The code sent to this address was entered before sign-up.
+        email_confirmed=True,
     )
     db.add(user)
     try:
@@ -69,13 +77,6 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
             status_code=status.HTTP_409_CONFLICT, detail="Email is already registered"
         ) from exc
     db.refresh(user)
-    token = _issue_auth_token(db, user, "email_confirmation")
-    send_auth_email(
-        user.email,
-        "Підтвердження пошти — AIRehab",
-        "/confirm-email",
-        token,
-    )
     return user
 
 
