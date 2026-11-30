@@ -18,21 +18,24 @@
 .period-selector {
   display: inline-flex;
   flex-shrink: 0;
+  gap: 2px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-soft);
+  border-radius: 12px;
+  background: #fff;
 }
 
 .period-selector__option {
-  padding: 6px 14px;
+  min-height: 32px;
+  padding: 5px 13px;
   border: 0;
-  border-radius: 999px;
-  color: var(--text-soft);
+  border-radius: 8px;
+  color: var(--muted);
   background: transparent;
   font: inherit;
   font-size: 0.82rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -42,8 +45,9 @@
 
 .period-selector__option--active,
 .period-selector__option--active:hover {
-  color: #fff;
-  background: var(--primary);
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+  font-weight: 700;
 }
 
 .history-kpis {

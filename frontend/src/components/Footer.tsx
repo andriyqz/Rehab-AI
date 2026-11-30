@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { Brand } from './Brand'
 import { ShieldCheckIcon } from './Icons'
 
 const currentYear = new Date().getFullYear()
@@ -10,6 +11,8 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <div className="site-footer__inner">
+        <Brand />
+
         <p className="site-footer__copy">
           © {currentYear} AIRehab. Реабілітація під наглядом фахівців.
         </p>

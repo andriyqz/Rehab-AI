@@ -1,7 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { ErrorMessage } from '../components/ErrorMessage'
-import { ActivityIcon, ArrowRightIcon, ChartIcon, HeartPulseIcon } from '../components/Icons'
+import {
+  ActivityIcon,
+  ArrowRightIcon,
+  ChartIcon,
+  CheckIcon,
+  HeartPulseIcon,
+  ShieldCheckIcon,
+} from '../components/Icons'
 
 const FEATURES = [
   {
@@ -36,6 +43,75 @@ const STEPS = [
   },
 ]
 
+function HeroVisual() {
+  return (
+    <div className="hero-visual" aria-hidden="true">
+      <span className="hero-visual__orbit hero-visual__orbit--outer" />
+      <span className="hero-visual__orbit hero-visual__orbit--inner" />
+
+      <div className="motion-card">
+        <div className="motion-card__top">
+          <span className="live-dot" />
+          Аналіз руху
+          <span className="motion-card__time">00:24</span>
+        </div>
+        <div className="motion-card__figure">
+          <svg viewBox="0 0 250 320">
+            <circle cx="128" cy="47" r="20" />
+            <path d="M128 67v78M128 92l-53 42M128 92l52 36M128 145l-38 93M128 145l48 91" />
+            <circle cx="75" cy="134" r="5" />
+            <circle cx="180" cy="128" r="5" />
+            <circle cx="90" cy="238" r="5" />
+            <circle cx="176" cy="236" r="5" />
+          </svg>
+          <span className="joint-label joint-label--good">
+            <i />
+            Плече · добре
+          </span>
+          <span className="joint-label joint-label--warn">
+            <i />
+            Коліно · +4°
+          </span>
+        </div>
+        <div className="motion-card__score">
+          <div>
+            <small>Точність руху</small>
+            <strong>
+              8.6<span>/10</span>
+            </strong>
+          </div>
+          <span className="mini-bars">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+      </div>
+
+      <div className="float-card float-card--top">
+        <span>
+          <CheckIcon />
+        </span>
+        <div>
+          <b>План на сьогодні</b>
+          <small>2 із 3 вправ виконано</small>
+        </div>
+      </div>
+      <div className="float-card float-card--bottom">
+        <span>
+          <ChartIcon />
+        </span>
+        <div>
+          <b>+18% за місяць</b>
+          <small>Ваш рух стає впевненішим</small>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function HomePage() {
   const { authenticated, initError } = useAuth()
 
@@ -52,7 +128,54 @@ export function HomePage() {
         </div>
       )}
 
-      <section className="section" aria-labelledby="features-title">
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero__grid">
+          <div className="hero__copy">
+            <p className="eyebrow">Рухайтеся впевнено. Ми поруч.</p>
+            <h1 id="hero-title">
+              Реабілітація, яка <em>рухається разом</em> із вами
+            </h1>
+            <p className="hero__lead">
+              Виконуйте вправи вдома під наглядом свого фізіотерапевта. AI допоможе покращити
+              техніку, а лікар бачитиме ваш поступ.
+            </p>
+
+            <div className="hero__actions">
+              {authenticated ? (
+                <Link to="/profile" className="button button--primary button--lg">
+                  Відкрити кабінет
+                  <ArrowRightIcon aria-hidden="true" />
+                </Link>
+              ) : (
+                <>
+                  <Link to="/register" className="button button--primary button--lg">
+                    Почати безкоштовно
+                    <ArrowRightIcon aria-hidden="true" />
+                  </Link>
+                  <Link to="/login" className="button button--ghost button--lg">
+                    У мене вже є акаунт
+                  </Link>
+                </>
+              )}
+            </div>
+
+            <ul className="hero__trust">
+              <li>
+                <ShieldCheckIcon aria-hidden="true" />
+                Дані захищені
+              </li>
+              <li>
+                <CheckIcon aria-hidden="true" />
+                Під контролем лікаря
+              </li>
+            </ul>
+          </div>
+
+          <HeroVisual />
+        </div>
+      </section>
+
+      <section className="section" id="features" aria-labelledby="features-title">
         <div className="section__heading">
           <p className="eyebrow">Можливості платформи</p>
           <h2 id="features-title">Все необхідне для послідовного відновлення</h2>
