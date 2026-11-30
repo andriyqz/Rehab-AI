@@ -262,3 +262,17 @@
     width: 100%;
   }
 }
+
+.email-notice {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.email-notice h2 {
+  margin: 0 0 4px;
+}
+
+.email-notice p {
+  margin: 0 0 12px;
+}

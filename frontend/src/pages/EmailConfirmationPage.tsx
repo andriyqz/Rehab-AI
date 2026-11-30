@@ -4,6 +4,7 @@ import { confirmEmail, requestEmailConfirmation } from '../api/auth'
 import { AuthLayout } from '../components/AuthLayout'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { MailIcon } from '../components/Icons'
+import { EMAIL_RESEND_SECONDS, formatWait, useCooldown, waitAfter } from '../lib/useCooldown'
 
 export function EmailConfirmationPage() {
   const [searchParams] = useSearchParams()
@@ -17,6 +18,8 @@ export function EmailConfirmationPage() {
   const [confirmed, setConfirmed] = useState(false)
   const [resent, setResent] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Sign-up has just sent the first email: the next one only after a minute.
+  const cooldown = useCooldown(email && !token ? EMAIL_RESEND_SECONDS : 0)
 
   useEffect(() => {
     if (!token) return
@@ -27,14 +30,21 @@ export function EmailConfirmationPage() {
   }, [token])
 
   const resend = async () => {
-    if (!email) return
+    if (!email || cooldown.secondsLeft > 0) return
     setBusy(true)
     setError(null)
     try {
       await requestEmailConfirmation(email)
       setResent(true)
-    } catch {
-      setError('Не вдалося надіслати лист. Спробуйте ще раз.')
+      cooldown.start(EMAIL_RESEND_SECONDS)
+    } catch (reason: unknown) {
+      const wait = waitAfter(reason)
+      if (wait !== null) {
+        cooldown.start(wait)
+        setError(`Лист уже надіслано. Новий можна попросити через ${formatWait(wait)}.`)
+      } else {
+        setError('Не вдалося надіслати лист. Спробуйте ще раз.')
+      }
     } finally {
       setBusy(false)
     }
@@ -78,9 +88,11 @@ export function EmailConfirmationPage() {
               type="button"
               className="button button--secondary button--lg button--block"
               onClick={resend}
-              disabled={busy}
+              disabled={busy || cooldown.secondsLeft > 0}
             >
-              Надіслати лист ще раз
+              {cooldown.secondsLeft > 0
+                ? `Надіслати ще раз через ${formatWait(cooldown.secondsLeft)}`
+                : 'Надіслати лист ще раз'}
             </button>
           )}
         </div>

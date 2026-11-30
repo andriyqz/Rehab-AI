@@ -15,4 +15,12 @@ services:
       DEMO_PASSWORD: ${DEMO_PASSWORD-}
       DEMO_VIDEO_FILE: ${DEMO_VIDEO_FILE-}
     volumes:
-      - ./backend/demo:/app/demo:ro
+      # The folder with the demo reference video (by default the test video of the repo).
+      - ${DEMO_VIDEO_DIR:?Set DEMO_VIDEO_DIR in .env}:/app/demo:ro
+
+  # Catches every email the backend sends locally: open http://localhost:${MAILPIT_PORT}.
+  mailpit:
+    image: ${MAILPIT_IMAGE:?Set MAILPIT_IMAGE in .env}
+    restart: unless-stopped
+    ports:
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${MAILPIT_PORT:?Set MAILPIT_PORT in .env}:8025"

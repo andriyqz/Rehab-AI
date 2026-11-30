@@ -23,14 +23,24 @@ export class ApiError extends Error {
   readonly status: number
   readonly detail?: string
   readonly code?: string
+  /** Seconds the server asks to wait before trying again (a 429 answer). */
+  readonly retryAfter?: number
 
-  constructor(message: string, kind: ApiErrorKind, status = 0, detail?: string, code?: string) {
+  constructor(
+    message: string,
+    kind: ApiErrorKind,
+    status = 0,
+    detail?: string,
+    code?: string,
+    retryAfter?: number,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.detail = detail
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
@@ -196,12 +206,14 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const { detail, code } = await readErrorBody(response)
+    const retryAfter = Number(response.headers.get('Retry-After'))
     throw new ApiError(
       messageForStatus(response.status, code),
       kindForStatus(response.status),
       response.status,
       detail,
       code,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     )
   }
 

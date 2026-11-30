@@ -5,6 +5,7 @@ import { RefreshIcon } from '../../components/Icons'
 import { PageHeading } from '../../components/PageHeading'
 import { getDisplayName } from '../../lib/profile'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { EmailConfirmationNotice } from './EmailConfirmationNotice'
 import { ProfileDataAccess, ProfileDetails } from './ProfileDetails'
 import { ProfileSidebar } from './ProfileSidebar'
 
@@ -70,6 +71,7 @@ export function ProfilePage() {
             onLogout={handleLogout}
           />
           <div className="profile-main">
+            {!profile.email_confirmed && <EmailConfirmationNotice email={profile.email} />}
             <ProfileDetails profile={profile} />
             <ChangePasswordForm />
             <ProfileDataAccess role={profile.role} />

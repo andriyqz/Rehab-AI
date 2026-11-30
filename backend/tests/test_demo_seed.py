@@ -52,9 +52,12 @@ def test_demo_seed_retries_and_provides_a_playable_assignment(api, db_session, d
         assert response.status_code == 200
         return response.json()
 
-    assert login(settings.demo_doctor_email)["user"]["role"] == "therapist"
+    doctor = login(settings.demo_doctor_email)["user"]
+    assert doctor["role"] == "therapist"
     patient = login(settings.demo_patient_email)
     assert patient["user"]["role"] == "patient"
+    # Nobody can open the example mailboxes, so the demo accounts start confirmed.
+    assert doctor["email_confirmed"] and patient["user"]["email_confirmed"]
     patient_headers = {"Authorization": f"Bearer {patient['access_token']}"}
     response = api.get("/api/v1/assignments/mine", headers=patient_headers)
     assert response.status_code == 200

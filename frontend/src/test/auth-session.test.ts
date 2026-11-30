@@ -12,6 +12,7 @@ const user = {
   first_name: 'Олена',
   last_name: 'Коваль',
   date_of_birth: null,
+  email_confirmed: true,
 }
 
 function sessionBody(token: string, expiresIn = 900) {

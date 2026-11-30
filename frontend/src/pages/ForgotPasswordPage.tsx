@@ -4,23 +4,32 @@ import { requestPasswordReset } from '../api/auth'
 import { AuthLayout } from '../components/AuthLayout'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { MailIcon } from '../components/Icons'
+import { EMAIL_RESEND_SECONDS, formatWait, useCooldown, waitAfter } from '../lib/useCooldown'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const cooldown = useCooldown()
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const send = async () => {
+    if (cooldown.secondsLeft > 0) return
     setBusy(true)
     setError(null)
 
     try {
       await requestPasswordReset(email.trim())
       setSent(true)
-    } catch {
-      setError('Не вдалося надіслати лист. Спробуйте ще раз.')
+      cooldown.start(EMAIL_RESEND_SECONDS)
+    } catch (reason: unknown) {
+      const wait = waitAfter(reason)
+      if (wait !== null) {
+        cooldown.start(wait)
+        setError(`Лист уже надіслано нещодавно. Спробуйте через ${formatWait(wait)}.`)
+      } else {
+        setError('Не вдалося надіслати лист. Спробуйте ще раз.')
+      }
     } finally {
       setBusy(false)
     }
@@ -46,9 +55,25 @@ export function ForgotPasswordPage() {
         <div className="auth-success" role="status">
           <strong>Перевірте пошту</strong>
           <p>Якщо цей обліковий запис існує, ми надіслали посилання для зміни пароля.</p>
+          <button
+            type="button"
+            className="button button--secondary button--block"
+            onClick={() => void send()}
+            disabled={busy || cooldown.secondsLeft > 0}
+          >
+            {cooldown.secondsLeft > 0
+              ? `Надіслати ще раз через ${formatWait(cooldown.secondsLeft)}`
+              : 'Надіслати лист ще раз'}
+          </button>
         </div>
       ) : (
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form
+          className="auth-form"
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault()
+            void send()
+          }}
+        >
           <label className="form-field">
             <span>Пошта</span>
             <input
@@ -63,9 +88,13 @@ export function ForgotPasswordPage() {
           <button
             type="submit"
             className="button button--primary button--lg button--block"
-            disabled={busy}
+            disabled={busy || cooldown.secondsLeft > 0}
           >
-            {busy ? 'Надсилаємо…' : 'Надіслати посилання'}
+            {busy
+              ? 'Надсилаємо…'
+              : cooldown.secondsLeft > 0
+                ? `Спробуйте через ${formatWait(cooldown.secondsLeft)}`
+                : 'Надіслати посилання'}
           </button>
         </form>
       )}
