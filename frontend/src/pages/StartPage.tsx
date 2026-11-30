@@ -2,8 +2,14 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { HomePage } from './HomePage'
 
-export function StartPage() {
-  const { authenticated } = useAuth()
+const ROLE_HOME: Record<string, string> = {
+  patient: '/patient',
+  therapist: '/therapist/today',
+}
 
-  return authenticated ? <Navigate to="/profile" replace /> : <HomePage />
+export function StartPage() {
+  const { authenticated, role } = useAuth()
+
+  if (!authenticated) return <HomePage />
+  return <Navigate to={(role && ROLE_HOME[role]) || '/profile'} replace />
 }

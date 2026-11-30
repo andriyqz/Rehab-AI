@@ -1,74 +1,25 @@
-import { Link, NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { getDisplayName, getInitials } from '../lib/profile'
-import { useTherapistQuestions } from '../lib/therapistQuestionsContext'
-import { LogoMark } from './Icons'
+import { Brand } from './Brand'
 
-function navLinkClass({ isActive }: { isActive: boolean }): string {
-  return isActive ? 'site-nav__link site-nav__link--active' : 'site-nav__link'
-}
-
+/** Site header for public pages. Signed-in patients and therapists use the sidebar instead. */
 export function Header() {
-  const { initialized, authenticated, user, initError, role } = useAuth()
+  const { initialized, authenticated, user, initError } = useAuth()
   const displayName = getDisplayName(user)
-  const initials = getInitials(displayName)
-  const isTherapist = role === 'therapist'
-  const isPatient = role === 'patient'
-  const { data: questions } = useTherapistQuestions()
-  const openQuestions = questions?.total ?? 0
 
   return (
     <header className="site-header">
       <div className="site-header__inner">
-        <Link to="/" className="brand" aria-label="AIRehab — на головну">
-          <span className="brand__mark" aria-hidden="true">
-            <LogoMark />
-          </span>
-          <span className="brand__text">
-            <span className="brand__name">AIRehab</span>
-            <span className="brand__tagline">реабілітація з AI</span>
-          </span>
-        </Link>
+        <Brand />
 
         <nav className="site-nav" aria-label="Головна навігація">
-          {authenticated && isPatient && (
-            <>
-              <NavLink to="/patient/therapists" className={navLinkClass}>
-                Лікарі
-              </NavLink>
-              <NavLink to="/patient/invitations" className={navLinkClass}>
-                Запрошення
-              </NavLink>
-              <NavLink to="/patient/exercises" className={navLinkClass}>
-                Мій цикл вправ
-              </NavLink>
-            </>
-          )}
-          {authenticated && isTherapist && (
-            <NavLink to="/therapist/today" className={navLinkClass}>
-              Сьогодні
-            </NavLink>
-          )}
-          {authenticated && isTherapist && (
-            <NavLink to="/therapist/patients" className={navLinkClass}>
-              Пацієнти
-            </NavLink>
-          )}
-          {authenticated && isTherapist && (
-            <NavLink to="/therapist/exercises" className={navLinkClass}>
-              Вправи
-            </NavLink>
-          )}
-          {authenticated && isTherapist && (
-            <NavLink to="/therapist/questions" className={navLinkClass}>
-              Запитання
-              {openQuestions > 0 && (
-                <span className="nav-badge" aria-label={`${openQuestions} нових запитань`}>
-                  {openQuestions}
-                </span>
-              )}
-            </NavLink>
-          )}
+          <a href="/#features" className="site-nav__link">
+            Можливості
+          </a>
+          <Link to="/pricing" className="site-nav__link">
+            Тарифи
+          </Link>
         </nav>
 
         <div className="site-header__actions">
@@ -80,7 +31,7 @@ export function Header() {
           ) : authenticated ? (
             <Link to="/profile" className="user-chip" aria-label="Відкрити профіль">
               <span className="avatar avatar--sm" aria-hidden="true">
-                {initials}
+                {getInitials(displayName)}
               </span>
               <span className="user-chip__name">{displayName}</span>
             </Link>
@@ -90,11 +41,11 @@ export function Header() {
             </Link>
           ) : (
             <>
-              <Link to="/login" className="button button--ghost button--sm">
+              <Link to="/login" className="site-nav__link site-nav__link--login">
                 Увійти
               </Link>
-              <Link to="/register" className="button button--primary button--sm">
-                Зареєструватися
+              <Link to="/register" className="button button--primary">
+                Почати реабілітацію
               </Link>
             </>
           )}

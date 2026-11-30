@@ -7,6 +7,7 @@ import type { AuthContextValue } from '../auth/AuthContext'
 import { AuthContext } from '../auth/AuthContext'
 import { AuthProvider } from '../auth/AuthProvider'
 import { RoleRoute } from '../auth/RoleRoute'
+import { AppSidebar } from '../components/AppSidebar'
 import { Header } from '../components/Header'
 import { NeedsAttentionSection } from '../components/NeedsAttentionSection'
 import type { PatientAssignment, PatientInvitation, PatientSession } from '../api/patient'
@@ -453,13 +454,13 @@ describe('Login page', () => {
     renderWithAuth(
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/profile" element={<LocationDisplay />} />
+        <Route path="/" element={<LocationDisplay />} />
       </Routes>,
       createAuth({ authenticated: true }),
       [{ pathname: '/login', state: { from: '//example.com' } }],
     )
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/profile')
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/)
   })
 })
 
@@ -1720,7 +1721,7 @@ describe('Shared account data', () => {
       <AuthProvider>
         <MemoryRouter initialEntries={['/profile']}>
           <TherapistQuestionsProvider>
-            <Header />
+            <AppSidebar open={false} onClose={() => undefined} />
             <ProfilePage />
           </TherapistQuestionsProvider>
         </MemoryRouter>
@@ -1916,7 +1917,7 @@ describe('Therapist workspace', () => {
 })
 
 describe('Therapist questions', () => {
-  it('shares one request and updates the header badge when a reply is sent', async () => {
+  it('shares one request and updates the sidebar badge when a reply is sent', async () => {
     const user = userEvent.setup()
     vi.mocked(listNeedsAttention)
       .mockResolvedValueOnce(page([helpRequest]))
@@ -1929,7 +1930,7 @@ describe('Therapist questions', () => {
     })
     renderWithAuth(
       <TherapistQuestionsProvider>
-        <Header />
+        <AppSidebar open={false} onClose={() => undefined} />
         <NeedsAttentionSection />
       </TherapistQuestionsProvider>,
       createAuth({ authenticated: true, role: 'therapist' }),

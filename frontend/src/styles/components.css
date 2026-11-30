@@ -61,19 +61,21 @@
 
 .button--primary {
   color: #fff;
-  background: linear-gradient(135deg, var(--primary) 0%, #0d7e9c 100%);
-  box-shadow: 0 8px 20px rgba(18, 102, 166, 0.22);
+  background: var(--primary);
+  box-shadow: 0 8px 18px rgba(18, 102, 166, 0.2);
 }
 
 .button--primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 12px 26px rgba(18, 102, 166, 0.28);
+  background: var(--primary-strong);
+  box-shadow: 0 10px 24px rgba(18, 102, 166, 0.28);
 }
 
 .button--ghost {
-  border-color: var(--border-strong);
-  color: var(--text);
+  border-color: #b8d1e2;
+  color: var(--primary-strong);
   background: #fff;
+  box-shadow: 0 4px 12px rgba(16, 42, 67, 0.03);
 }
 
 .button--ghost:hover:not(:disabled) {
@@ -170,13 +172,25 @@
 .eyebrow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin: 0 0 10px;
   color: var(--teal-strong);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
   text-transform: uppercase;
+}
+
+/* Brand sparkle in front of every eyebrow label. */
+.eyebrow::before {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  content: '';
+  -webkit-mask: var(--sparkle) center / contain no-repeat;
+  mask: var(--sparkle) center / contain no-repeat;
 }
 
 .eyebrow svg {
@@ -184,15 +198,15 @@
 }
 
 .eyebrow--light {
-  color: rgba(255, 255, 255, 0.72);
+  color: #7ee8d8;
 }
 
 .card {
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  padding: 26px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-panel);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-panel);
 }
 
 /* ---------- Loading ---------- */
@@ -350,8 +364,8 @@
 }
 
 .page-heading h1 {
-  margin: 6px 0 10px;
-  font-size: clamp(2rem, 3.4vw, 3rem);
+  margin: 4px 0 8px;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
 }
 
 .page-heading__lead {
@@ -375,7 +389,8 @@
 
 .card__header h2 {
   margin: 0 0 4px;
-  font-size: 1.18rem;
+  font-size: 1.19rem;
+  font-weight: 700;
 }
 
 .card__header p {

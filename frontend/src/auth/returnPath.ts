@@ -8,7 +8,8 @@ export function normalizeReturnPath(path: unknown): string {
     return path
   }
 
-  return '/profile'
+  // The start page sends a signed-in user to their role's home.
+  return '/'
 }
 
 export function readReturnPath(state: unknown): string {

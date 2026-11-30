@@ -50,6 +50,106 @@
 .therapist-form__field select,
 .therapist-form__field textarea {
   width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  color: var(--text);
+  background: #fbfdfe;
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.therapist-form__field input:focus,
+.therapist-form__field select:focus,
+.therapist-form__field textarea:focus {
+  border-color: var(--primary);
+  outline: 3px solid rgba(18, 102, 166, 0.12);
+  outline-offset: 0;
+}
+
+.therapist-form__field input[type='file'] {
+  padding: 8px;
+}
+
+.therapist-form__field input[type='file']::file-selector-button {
+  min-height: 32px;
+  padding: 6px 14px;
+  margin-right: 12px;
+  border: 1px solid #b8d1e2;
+  border-radius: 9px;
+  color: var(--primary-strong);
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+fieldset.therapist-form__field {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+fieldset.therapist-form__field legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+/* Weekday and body-part checkboxes render as toggle chips. */
+.weekday-picker,
+.therapist-form__body-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.weekday-picker label,
+.therapist-form__body-part {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px 14px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-soft);
+  background: #fff;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.weekday-picker label:has(input:checked),
+.therapist-form__body-part:has(input:checked) {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+}
+
+.weekday-picker label:has(input:focus-visible),
+.therapist-form__body-part:has(input:focus-visible) {
+  outline: 3px solid rgba(18, 102, 166, 0.32);
+  outline-offset: 2px;
+}
+
+.weekday-picker input,
+.therapist-form__body-part input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.therapist-form__field textarea {
+  width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
@@ -57,26 +157,6 @@
   background: var(--surface-soft);
   font-size: 0.92rem;
   font-weight: 400;
-}
-
-.therapist-form__body-part input {
-  width: auto;
-  padding: 0;
-}
-
-.therapist-form__body-parts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.therapist-form__body-part {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: auto;
-  margin: 0;
 }
 
 .therapist-form__field textarea {
@@ -287,24 +367,38 @@
 
 .today-counters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
+/* Label above the number, like the KPI cards in the design. */
 .today-counter {
-  display: grid;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
   gap: 4px;
+  min-height: 98px;
+  padding: 18px 20px;
   color: var(--text);
   text-decoration: none;
 }
 
 .today-counter strong {
-  font-size: 1.8rem;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
 .today-counter span {
-  color: var(--text-soft);
-  font-size: 0.85rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+  .today-counters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .today-list {

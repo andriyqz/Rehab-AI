@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { CheckIcon, ShieldCheckIcon } from './Icons'
+import { Link } from 'react-router-dom'
+import { Brand } from './Brand'
+import { ArrowRightIcon, CheckIcon, ShieldCheckIcon } from './Icons'
 
 interface AuthLayoutProps {
   eyebrow: string
@@ -26,39 +28,49 @@ export function AuthLayout({
 }: AuthLayoutProps) {
   return (
     <div className="auth-layout">
-      <section className="auth-card" aria-labelledby="auth-title">
-        <span className="auth-card__icon" aria-hidden="true">
-          {icon}
-        </span>
-
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 id="auth-title">{title}</h1>
-        <p className="auth-card__lead">{description}</p>
-
-        <div className="auth-card__body">{children}</div>
-        <div className="auth-card__footer">{footer}</div>
-      </section>
-
       <aside className="auth-aside" aria-label="Переваги захищеного входу">
-        <span className="auth-aside__badge">
+        <Brand light />
+
+        <div className="auth-aside__copy">
+          <p className="eyebrow eyebrow--light">Ваш шлях до відновлення</p>
+          <h2>{asideTitle}</h2>
+          <p>{asideText}</p>
+
+          <ul className="check-list">
+            {asidePoints.map((point) => (
+              <li key={point}>
+                <CheckIcon aria-hidden="true" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="auth-aside__note">
           <ShieldCheckIcon aria-hidden="true" />
-          Захищений вхід
-        </span>
-
-        <h2>{asideTitle}</h2>
-        <p>{asideText}</p>
-
-        <ul className="check-list">
-          {asidePoints.map((point) => (
-            <li key={point}>
-              <CheckIcon aria-hidden="true" />
-              <span>{point}</span>
-            </li>
-          ))}
-        </ul>
-
-        <p className="auth-aside__note">Пароль ніколи не зберігається у відкритому вигляді.</p>
+          Пароль ніколи не зберігається у відкритому вигляді.
+        </p>
       </aside>
+
+      <div className="auth-main">
+        <Link to="/" className="auth-back-link">
+          <ArrowRightIcon aria-hidden="true" />
+          На головну
+        </Link>
+
+        <section className="auth-card" aria-labelledby="auth-title">
+          <span className="auth-card__icon" aria-hidden="true">
+            {icon}
+          </span>
+
+          <p className="eyebrow">{eyebrow}</p>
+          <h1 id="auth-title">{title}</h1>
+          <p className="auth-card__lead">{description}</p>
+
+          <div className="auth-card__body">{children}</div>
+          <div className="auth-card__footer">{footer}</div>
+        </section>
+      </div>
     </div>
   )
 }
