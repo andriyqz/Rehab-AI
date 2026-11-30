@@ -61,6 +61,25 @@ def _require_free(limiter: RateLimiter, key: str, limit: int) -> None:
         raise too_many_requests(retry_after)
 
 
+def _limit_auth_email(
+    limiter: RateLimiter, request: Request, purpose: str, email: str, *, check: bool = True
+) -> None:
+    """Throttle the emails with a link. Keyed by the address whether or not an account has it,
+    so the limit never tells which addresses are registered. ``check=False`` only counts an
+    email that is sent anyway (the first confirmation after sign-up)."""
+    address = _digest(email)
+    cooldown = f"mail:{purpose}:wait:{address}"
+    hourly = f"mail:{purpose}:hour:{address}"
+    per_ip = f"mail:ip:{client_ip(request)}"
+    if check:
+        _require_free(limiter, cooldown, 1)
+        _require_free(limiter, hourly, settings.auth_email_max_per_hour)
+        _require_free(limiter, per_ip, settings.auth_email_max_per_ip_per_hour)
+    limiter.hit(cooldown, settings.auth_email_cooldown_seconds)
+    limiter.hit(hourly, 3600)
+    limiter.hit(per_ip, 3600)
+
+
 @router.post("/register", response_model=AuthSession, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest,
@@ -76,6 +95,8 @@ def register(
         raise too_many_requests(settings.register_window_seconds)
 
     user = auth_service.register_user(db, payload)
+    # Sign-up sends the first confirmation email: "send again" waits like any other request.
+    _limit_auth_email(limiter, request, "email_confirmation", user.email, check=False)
     session, refresh_token = auth_service.start_session(db, user)
     _set_refresh_cookie(response, refresh_token)
     _no_store(response)
@@ -194,8 +215,11 @@ def change_password(
 @router.post("/password-reset/request", status_code=status.HTTP_200_OK)
 def password_reset_request(
     payload: PasswordResetRequest,
+    request: Request,
     db: Session = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> dict[str, str]:
+    _limit_auth_email(limiter, request, "password_reset", payload.email)
     auth_service.request_password_reset(db, payload.email)
     return {"message": "If an account exists for this email, a reset link will be sent"}
 
@@ -212,8 +236,11 @@ def password_reset_confirm(
 @router.post("/email-confirmation/request", status_code=status.HTTP_200_OK)
 def email_confirmation_request(
     payload: EmailConfirmationRequest,
+    request: Request,
     db: Session = Depends(get_db),
+    limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> dict[str, str]:
+    _limit_auth_email(limiter, request, "email_confirmation", payload.email)
     auth_service.request_email_confirmation(db, payload.email)
     return {"message": "If an account needs confirmation, a link will be sent"}
 

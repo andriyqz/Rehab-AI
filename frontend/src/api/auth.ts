@@ -11,6 +11,7 @@ export interface UserProfile {
   first_name: string | null
   last_name: string | null
   date_of_birth: string | null
+  email_confirmed: boolean
 }
 
 export interface AuthSession {

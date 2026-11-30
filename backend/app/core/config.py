@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     login_window_seconds: int = 900
     register_max_per_ip: int = 10
     register_window_seconds: int = 3600
+    # Emails with a link (confirmation, password reset): one per address a minute, a few an
+    # hour, and a cap per IP so nobody can flood other people's inboxes from our address.
+    auth_email_cooldown_seconds: int = 60
+    auth_email_max_per_hour: int = 5
+    auth_email_max_per_ip_per_hour: int = 20
     refresh_max_per_ip: int = 120
     refresh_window_seconds: int = 900
 

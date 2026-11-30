@@ -60,6 +60,8 @@ def _demo_user(email: str, first_name: str, last_name: str, role: Role) -> User:
         last_name=account.last_name,
         role=account.role,
         password_hash=hash_password(account.password),
+        # Demo accounts are ready to use: nobody can open their (example) mailbox.
+        email_confirmed=True,
     )
 
 

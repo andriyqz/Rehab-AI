@@ -53,7 +53,17 @@ export function ProfileDetails({ profile }: ProfileDetailsProps) {
           <Detail label="Ім’я">{valueOrFallback(getFirstName(profile))}</Detail>
           <Detail label="Прізвище">{valueOrFallback(getLastName(profile))}</Detail>
           <Detail label="Email" icon={<MailIcon />}>
-            {profile.email}
+            {profile.email}{' '}
+            <span
+              className={
+                profile.email_confirmed
+                  ? 'status-pill status-pill--success status-pill--sm'
+                  : 'status-pill status-pill--danger status-pill--sm'
+              }
+            >
+              <span className="status-pill__dot" aria-hidden="true" />
+              {profile.email_confirmed ? 'Підтверджено' : 'Не підтверджено'}
+            </span>
           </Detail>
         </dl>
       </section>

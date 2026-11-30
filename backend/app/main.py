@@ -16,6 +16,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    # The "try again in N seconds" of a 429 answer.
+    expose_headers=["Retry-After"],
 )
 
 app.add_exception_handler(CodedHTTPException, coded_http_exception_handler)
