@@ -1,6 +1,4 @@
-# syntax=docker/dockerfile:1
-
-FROM node:24-alpine AS deps
+FROM node:24.19.0-alpine AS deps
 
 WORKDIR /app
 
@@ -16,13 +14,13 @@ FROM deps AS build
 
 COPY . .
 
-ARG VITE_API_BASE_URL=http://localhost:8001
+ARG VITE_API_BASE_URL
 
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 RUN npm run build
 
-FROM nginx:1.29-alpine
+FROM nginx:1.30.8-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.inc /etc/nginx/conf.d/security-headers.inc

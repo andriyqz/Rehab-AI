@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     app_name: str = "Rehab AI API"
     environment: str = "production"
     api_v1_prefix: str = "/api/v1"
+
+    seed_demo_data: bool = False
+    demo_doctor_email: str = ""
+    demo_patient_email: str = ""
+    demo_password: SecretStr = SecretStr("")
+    demo_video_file: str = ""
 
     secret_key: str = Field(min_length=32)
     access_token_expire_minutes: int = 15

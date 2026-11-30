@@ -6,6 +6,9 @@ set -e
 if [ "${SKIP_DB_INIT:-0}" != "1" ]; then
   python -m app.db.init
   alembic upgrade head
+  if [ "${ENVIRONMENT:-}" = "local" ]; then
+    python -m app.db.seed_demo
+  fi
 fi
 
 exec "$@"

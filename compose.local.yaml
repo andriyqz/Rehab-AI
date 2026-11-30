@@ -1,0 +1,18 @@
+services:
+  db:
+    ports:
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${POSTGRES_PORT:?Set POSTGRES_PORT in .env}:5432"
+
+  redis:
+    ports:
+      - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${REDIS_PORT:?Set REDIS_PORT in .env}:6379"
+
+  backend:
+    environment:
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:?Set SEED_DEMO_DATA in .env}
+      DEMO_DOCTOR_EMAIL: ${DEMO_DOCTOR_EMAIL-}
+      DEMO_PATIENT_EMAIL: ${DEMO_PATIENT_EMAIL-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD-}
+      DEMO_VIDEO_FILE: ${DEMO_VIDEO_FILE-}
+    volumes:
+      - ./backend/demo:/app/demo:ro

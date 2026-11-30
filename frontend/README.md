@@ -23,9 +23,8 @@ FastAPI: пароль надсилається один раз у запиті, 
   налаштуванням CI та вимогам зафіксованих версій Vitest і jsdom.
 - Для роботи застосунку потрібен FastAPI (http://localhost:8001 у Docker-стеку).
 
-Найпростіший спосіб підняти все разом — `docker compose up --build -d` з кореня
-репозиторію (див. [`../README.md`](../README.md)). Для запуску Vite на хості з API у
-Compose налаштуйте [CORS](#backend).
+Інструкції з запуску стеку є в [швидкому старті](../README.md#швидкий-старт). Для запуску
+Vite на хості з API у Compose перевірте [налаштування CORS](#backend).
 
 ## Команди
 
@@ -188,11 +187,11 @@ Vite читає це значення під час запуску dev-серв�
 ## Backend
 
 Backend має дозволяти адресу фронтенду в `CORS_ORIGINS`: origins з цього самого списку
-приймаються і для cookie-запитів `/auth/refresh` і `/auth/logout`. Compose за замовчуванням
-дозволяє `http://localhost:3000`. Для Vite на хості створіть кореневий `.env` із
-[`../.env.example`](../.env.example), якщо його ще немає. Додайте до списку `CORS_ORIGINS`
-адресу `http://localhost:5173` (або `http://localhost:4173` для preview) і застосуйте
-зміни командою `docker compose up -d backend`. Для запуску backend поза Compose див.
+приймаються і для cookie-запитів `/auth/refresh` і `/auth/logout`. Локальний
+[шаблон Compose](../.env.example) дозволяє адреси `http://localhost:3000`,
+`http://localhost:5173` і `http://localhost:4173`. Якщо змінили порт Vite, оновіть
+`CORS_ORIGINS` у кореневому `.env` і виконайте `docker compose up -d backend`.
+Для запуску backend поза Compose див.
 [`backend/.env.example`](../backend/.env.example). Запити до API авторизуються заголовком
 `Authorization: Bearer …`; за HTTPS cookie стає `Secure` (у локальному Compose він
 вимкнений, бо сторінка відкривається за HTTP).

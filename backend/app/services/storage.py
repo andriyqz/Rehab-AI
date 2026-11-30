@@ -9,7 +9,7 @@ fetched over HTTP.
 import re
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import boto3
 from botocore.client import Config
@@ -101,6 +101,17 @@ def download_video(key: str, dest: Path) -> None:
                 out.write(chunk)
     except (ClientError, BotoCoreError) as exc:
         raise StorageError("Could not download the video.") from exc
+
+
+def upload_video(key: str, video: BinaryIO, content_type: str) -> None:
+    """Store a demo video in the configured bucket."""
+    try:
+        _client(settings.s3_endpoint_url).put_object(
+            Bucket=settings.s3_bucket, Key=key, Body=video, ContentType=content_type
+        )
+    except (ClientError, BotoCoreError) as exc:
+        raise StorageError("Could not upload the video.") from exc
+
 
 def delete_video(key: str) -> None:
     """Delete one video from the configured bucket."""

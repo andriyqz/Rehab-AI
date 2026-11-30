@@ -46,7 +46,7 @@ tests/
 
 ## Запуск локально
 
-Увесь стек (рекомендовано) запускається з кореня репозиторію: `docker compose up --build -d`.
+Для запуску всього стеку див. [швидкий старт](../README.md#швидкий-старт).
 Щоб запускати лише backend на хості:
 
 1. Створіть оточення та встановіть залежності:
@@ -56,14 +56,15 @@ tests/
    source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
    pip install -e ".[dev]"
    ```
-2. Створіть `.env` із шаблону (`cp .env.example .env`, у Windows `copy .env.example .env`).
-3. Підніміть залежні сервіси з **кореня репозиторію** (`compose.yaml` лежить там):
+2. Створіть `backend/.env` із шаблону в цій директорії.
+3. Створіть кореневий `.env` із [шаблону Compose](../.env.example) та підніміть залежні
+   сервіси з кореня репозиторію.
    ```bash
    docker compose up -d db redis s3 s3-init
    ```
    Порти хоста відрізняються від типових (PostgreSQL `5433`, Redis `6380`),
-   тому підправте `DATABASE_URL` і `REDIS_URL` у `.env`.
-4. Застосуйте міграції:
+   тому підправте `DATABASE_URL` і `REDIS_URL` у `backend/.env`.
+4. Поверніться в `backend/` і застосуйте міграції.
    ```bash
    alembic upgrade head
    ```
@@ -456,13 +457,14 @@ pytest -q tests/test_patient_archive.py     # один файл
 ### Сховище S3
 
 Підійде будь-який S3-сумісний сервіс; він налаштовується змінними `S3_*` з `.env.example`.
-Локально в `compose.yaml` у корені запускається RustFS (`s3`) разом із `s3-init`, що створює
-бакет `rehab-videos`. Для справжнього бакета змініть `S3_ENDPOINT_URL`,
+У Compose RustFS (`s3`) запускається разом із `s3-init`, що створює бакет `S3_BUCKET` і
+налаштовує його CORS за значенням `CORS_ORIGINS` із кореневого `.env`. Для підключення
+до іншого бакета змініть `S3_ENDPOINT_URL`,
 `S3_PUBLIC_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`.
 Бакет має бути приватним, а ключі доступу окремими, з правами лише на цей бакет.
 
 У `Dockerfile` встановлюються `libgl1` і `libglib2.0-0`: без них `import mediapipe`
-падає в `python:3.12-slim`.
+падає в slim-образі Python.
 
 ### Що ще не зроблено
 

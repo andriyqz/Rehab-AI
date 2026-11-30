@@ -225,8 +225,15 @@ rehab_ai_backend.egg-info
 # Videos for tests
 backend/tests/data/*.mp4
 backend/tests/data/*.mov
-# Local Docker Compose overrides
+
+# Local copies of the demo video
+/backend/demo/
+
+# Docker Compose settings
 .env
+.env.*
+!.env.example
+!.env.production.example
 
 # Frontend source libraries (the Python-oriented 'lib/' rule above would hide them)
 !frontend/src/lib/
