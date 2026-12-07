@@ -18,6 +18,36 @@ def _s3_settings(monkeypatch):
     monkeypatch.setattr(storage.settings, "s3_secret_key", "test-secret")
 
 
+def test_client_uses_instance_role_when_credentials_are_empty(monkeypatch):
+    captured = {}
+
+    def fake_client(service, **kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(storage.boto3, "client", fake_client)
+    monkeypatch.setattr(storage.settings, "s3_endpoint_url", "")
+    monkeypatch.setattr(storage.settings, "s3_access_key", "")
+    monkeypatch.setattr(storage.settings, "s3_secret_key", "")
+
+    storage._client(storage._internal_endpoint())
+
+    assert "endpoint_url" not in captured
+    assert "aws_access_key_id" not in captured
+    assert "aws_secret_access_key" not in captured
+    assert captured["region_name"] == storage.settings.s3_region
+
+
+def test_public_endpoint_falls_back_to_internal_endpoint(monkeypatch):
+    monkeypatch.setattr(storage.settings, "s3_endpoint_url", "http://s3.test:9000")
+    monkeypatch.setattr(storage.settings, "s3_public_endpoint_url", None)
+    assert storage._public_endpoint() == "http://s3.test:9000"
+
+    monkeypatch.setattr(storage.settings, "s3_endpoint_url", "")
+    monkeypatch.setattr(storage.settings, "s3_public_endpoint_url", None)
+    assert storage._public_endpoint() is None
+
+
 def test_new_keys_are_owned_and_unique():
     a = storage.new_video_key(OWNER, "video/mp4")
     b = storage.new_video_key(OWNER, "video/mp4")

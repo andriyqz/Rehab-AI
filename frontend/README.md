@@ -97,6 +97,11 @@ VITE_API_BASE_URL=http://localhost:8001
 | ------------------- | --------------------- |
 | `VITE_API_BASE_URL` | Базова адреса FastAPI |
 
+Значення вбудовується у збірку. У Docker-образі його передають як build arg; workflow
+[`cd-staging.yml`](../.github/workflows/cd-staging.yml) і
+[`cd-production.yml`](../.github/workflows/cd-production.yml) встановлюють його в
+`https://<домен середовища>`, щоб запити йшли на той самий origin через Caddy.
+
 Vite читає це значення під час запуску dev-сервера та вбудовує його у збірку. Для збірки
 через Compose адреса задається в кореневому `.env` через `VITE_API_BASE_URL`. Після зміни
 адреси перебудуйте образ фронтенду.

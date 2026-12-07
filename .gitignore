@@ -235,6 +235,21 @@ backend/tests/data/*.mov
 !.env.example
 !.env.production.example
 
+# Terraform. Commit .terraform.lock.hcl and *.tfvars.example, never real state or
+# environment-specific variables.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+**/backend.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
 # Frontend source libraries (the Python-oriented 'lib/' rule above would hide them)
 !frontend/src/lib/
 

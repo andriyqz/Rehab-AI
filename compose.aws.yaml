@@ -1,0 +1,64 @@
+# Production/staging override. Use together with compose.yaml:
+#   docker compose -f compose.yaml -f compose.aws.yaml up -d
+#
+# Images come from ECR (built by GitHub Actions), PostgreSQL/Redis stay local to the
+# instance, and Caddy terminates TLS in front of the frontend and the API.
+
+x-aws-logging: &aws-logging
+  driver: awslogs
+  options:
+    awslogs-group: ${LOG_GROUP:?Set LOG_GROUP in .env}
+    awslogs-region: ${AWS_REGION:?Set AWS_REGION in .env}
+    awslogs-stream-prefix: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in .env}
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10-alpine}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging: *aws-logging
+
+  backend:
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/${ECR_BACKEND_REPOSITORY:?Set ECR_BACKEND_REPOSITORY in .env}:${BACKEND_IMAGE_TAG:?Set BACKEND_IMAGE_TAG}
+    build: !reset null
+    logging: *aws-logging
+
+  celery-worker:
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/${ECR_BACKEND_REPOSITORY:?Set ECR_BACKEND_REPOSITORY in .env}:${BACKEND_IMAGE_TAG:?Set BACKEND_IMAGE_TAG}
+    build: !reset null
+    logging: *aws-logging
+
+  frontend:
+    image: ${ECR_REGISTRY:?Set ECR_REGISTRY in .env}/${ECR_FRONTEND_REPOSITORY:?Set ECR_FRONTEND_REPOSITORY in .env}:${FRONTEND_IMAGE_TAG:?Set FRONTEND_IMAGE_TAG}
+    build: !reset null
+    logging: *aws-logging
+
+  db:
+    logging: *aws-logging
+
+  redis:
+    logging: *aws-logging
+
+volumes:
+  caddy_data:
+  caddy_config:

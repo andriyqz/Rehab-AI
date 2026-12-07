@@ -9,7 +9,7 @@
 Усе запускається однією командою через Docker Compose.
 
 - [Швидкий старт](#швидкий-старт)
-- [Запуск на сервері](#запуск-на-сервері)
+- [Розгортання в AWS](#розгортання-в-aws)
 - [Ролі й авторизація](#ролі-й-авторизація)
 - [Тарифи для лікарів](#тарифи-для-лікарів)
 - [Що входить до стеку](#що-входить-до-стеку)
@@ -51,8 +51,9 @@ docker compose up --build --wait
 запускається без демо. Наявну базу seed не чіпає.
 
 Усі листи (підтвердження пошти, відновлення пароля) локально потрапляють у Mailpit, а не на
-справжню пошту: відкрийте http://localhost:8025 і натисніть посилання в листі. На сервері
-(`.env.production.example`) листи надсилаються через справжній SMTP.
+справжню пошту: відкрийте http://localhost:8025 і натисніть посилання в листі. На staging у
+AWS листи пишуться в лог контейнера, у production — надсилаються через SES (див.
+[«Розгортання в AWS»](#розгортання-в-aws)).
 
 Листи з посиланням обмежені: на одну адресу не частіше ніж раз на хвилину й не більше 5 на годину,
 з однієї IP-адреси не більше 20 на годину.
@@ -78,27 +79,194 @@ docker compose down
 python scripts/reset-local.py
 ```
 
-## Запуск на сервері
+## Розгортання в AWS
 
-На сервері створіть кореневий `.env` із [серверного шаблону](.env.production.example).
-Заповніть `POSTGRES_PASSWORD`, `SECRET_KEY`, `S3_ACCESS_KEY` і `S3_SECRET_KEY` окремими
-значеннями. Для пароля PostgreSQL і ключа підпису можна окремо виконати `openssl rand -hex 32`.
-Вкажіть HTTPS-адреси сайту, API та відеосховища в `CORS_ORIGINS`, `VITE_API_BASE_URL`
-і `S3_PUBLIC_ENDPOINT_URL` відповідно. Для оновлення сеансу використовуйте спільний домен
-для сайту й API, наприклад `rehab.example.com` та `api.rehab.example.com`.
-Проксі має спрямовувати ці три адреси на відповідні порти `127.0.0.1` і зберігати
-заголовок `Host` та шлях для підписаних S3-запитів.
+Кожне середовище — `staging` і `production` — це окремий EC2-хост, описаний у Terraform.
+Caddy на хості термінує TLS (Let's Encrypt) і віддає фронтенд та API з одного домену, тому
+refresh-cookie працює з `SameSite=Strict`. PostgreSQL і Redis залишаються контейнерами на
+тому ж хості, а назовні використовуються S3 (відео), SES (пошта), ECR (образи), SSM
+(конфігурація й команди) та CloudWatch (логи). Довгоживучих AWS-ключів у GitHub немає:
+workflow отримує тимчасові права через OIDC.
 
-```bash
-cp .env.production.example .env
-# Заповніть .env перед запуском
-docker compose up --build --wait
+```
+Internet ── 80/443 ──▶ Caddy ─┬─▶ frontend (nginx, SPA)
+                             └─▶ backend (FastAPI) ─┬─▶ PostgreSQL
+                                                    ├─▶ Redis
+                                                    └─▶ Celery worker
+                                backend/worker ────▶ S3 (відео)
+                                backend ───────────▶ SES (листи)
 ```
 
-Серверний шаблон використовує `ENVIRONMENT=production` і `COOKIE_SECURE=true`.
-PostgreSQL та Redis доступні лише всередині Compose, демо-акаунти й дані не створюються.
-Якщо оновлюєте наявний сервер, збережіть його `COMPOSE_PROJECT_NAME` та облікові дані,
-щоб Compose підключив ті самі томи.
+### Передумови
+
+- AWS CLI v2 з правами створювати IAM, S3, EC2, ECR, Route 53, SES, SSM, CloudWatch і DLM;
+- Terraform >= 1.9;
+- зареєстрований домен у Route 53 (hosted zone уже існує);
+- доступ до SES: на staging листи не надсилаються, для production потрібно підтвердити
+  домен і вийти з sandbox, інакше SES приймає листи лише на перевірені адреси.
+
+### 1. Bootstrap: state, GitHub OIDC і ECR
+
+```bash
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars
+# Вкажіть github_owner і github_repo
+terraform init
+terraform apply
+terraform output
+```
+
+Bootstrap створює S3-бакет для Terraform state, DynamoDB-таблицю блокувань, GitHub OIDC
+provider, ролі для збірки образів і два ECR-репозиторії. Його власний state лишається
+локальним (`infra/bootstrap/terraform.tfstate`, ігнорується Git) — збережіть його в
+надійному місці.
+
+### 2. Середовище staging або production
+
+```bash
+cd infra/envs/staging          # так само для infra/envs/production
+cp terraform.tfvars.example terraform.tfvars
+cp backend.hcl.example backend.hcl
+# У backend.hcl впишіть state_bucket і lock_table з bootstrap, у terraform.tfvars —
+# домен, зону Route 53, acme_email, GitHub і ARN OIDC provider.
+terraform init -backend-config=backend.hcl
+terraform apply
+```
+
+Terraform створить EC2-хост (Ubuntu 24.04), Elastic IP, A-запис у Route 53, S3-бакети для відео
+й артефактів, IAM-роль хоста, SSM-параметри, CloudWatch-лог-групу й алерти. У production
+додається окремий EBS-том для даних із політикою щоденних снапшотів; у staging база живе на
+кореневому томі. Перший запуск cloud-init встановлює Docker, AWS CLI й SSM-агент; це займає
+кілька хвилин.
+
+Повторіть у `infra/envs/production` зі своїми доменом і `terraform.tfvars`.
+
+### 3. Секрети
+
+Terraform не зберігає секретів. Пароль PostgreSQL, `SECRET_KEY` і SMTP-пароль
+записуються в SSM Parameter Store як `SecureString`:
+
+```bash
+AWS_REGION=eu-central-1 ./scripts/set-aws-secrets.sh staging
+AWS_REGION=eu-central-1 ./scripts/set-aws-secrets.sh production
+```
+
+Скрипт генерує `SECRET_KEY` і пароль БД, а для production запитає SMTP-логін і пароль SES
+(їх створюють у SES console → SMTP settings). Повторний запуск зберігає наявні значення;
+`FORCE=1` перезаписує їх. **Не змінюйте `POSTGRES_PASSWORD` у SSM без `ALTER USER` у
+PostgreSQL**: Compose підключиться з новим паролем, а база в томі пам'ятатиме старий.
+
+### 4. Налаштування GitHub
+
+У репозиторії: Settings → Secrets and variables → Actions → Variables додайте
+`AWS_BUILD_ROLE_ARN` (output `github_build_role_arn` з bootstrap).
+
+Далі для кожного environment (Settings → Environments → `staging` / `production`) додайте
+змінні з `terraform output` відповідного середовища:
+
+| Змінна | Значення |
+| --- | --- |
+| `AWS_REGION` | `eu-central-1` |
+| `ECR_REGISTRY` | `ecr_registry` |
+| `ECR_BACKEND_REPOSITORY` | `ecr_backend_repository` |
+| `ECR_FRONTEND_REPOSITORY` | `ecr_frontend_repository` |
+| `INSTANCE_ID` | `instance_id` |
+| `ARTIFACTS_BUCKET` | `artifacts_bucket` |
+| `DEPLOY_ROLE_ARN` | `deploy_role_arn` |
+| `SITE_DOMAIN` | домен середовища, наприклад `staging.rehab.example.com` |
+
+Для environment `production` увімкніть **Required reviewers** — production деплоїться лише
+після ручного підтвердження. Для `staging` захист не потрібен.
+
+Увімкніть branch protection для `main` з обов'язковими перевірками `Backend CI` і
+`Frontend CI`: staging деплоїться на кожен push, тому тести мають пройти до злиття.
+
+### 5. Перший деплой
+
+Зачекайте, доки хост зареєструється в SSM:
+
+```bash
+aws ssm describe-instance-information --region eu-central-1 \
+  --filters "Key=InstanceIds,Values=<instance_id>" \
+  --query 'InstanceInformationList[0].PingStatus' --output text
+```
+
+Має бути `Online`. Після цього:
+
+- **staging** — злийте зміни в `main`; workflow `Deploy staging` збере образи, завантажить
+  compose-бандл у S3 і виконає деплой через SSM;
+- **production** — Actions → `Deploy production` → Run workflow, виберіть ref (зазвичай
+  `main`) і підтвердьте deployment.
+
+Обидва workflow використовують незмінні теги (`sha-<commit>` для backend,
+`staging-<commit>` / `prod-<commit>` для frontend). Якщо образ із таким тегом уже є, він не
+перезаписується, а повторно використовується.
+
+### 6. Оновлення, логи й відкат
+
+- Кожен деплой перевіряє `/health` на хості, а потім публічний `https://<домен>`. Якщо
+  `docker compose up --wait` падає, `deploy/deploy.sh` автоматично повертає попередню пару
+  образів із `/opt/rehab/.previous.env`.
+- Ручний відкат: запустіть `Deploy production` зі старішим ref — незмінні образи вже в ECR.
+- Логи: `aws logs tail /rehab/staging/app --follow` (або `/rehab/production/app`).
+- Доступ до хоста без SSH: `aws ssm start-session --target <instance_id>`.
+- Стан: `systemctl status rehab.service`, `docker compose ps` у `/opt/rehab`.
+
+### 7. Бекапи
+
+- `rehab-backup.timer` щодня о 02:30 UTC робить `pg_dump` у
+  `s3://<artifacts>/backups/<environment>/` (зберігається 30 днів).
+- Для production DLM щодня о 03:00 UTC знімає снапшот EBS-тому з даними (7 днів).
+- Відновлення БД:
+
+  ```bash
+  aws s3 cp s3://<artifacts>/backups/production/<file>.dump.gz .
+  gunzip -c <file>.dump.gz | docker compose --env-file /opt/rehab/.env \
+    -f /opt/rehab/compose.yaml -f /opt/rehab/compose.aws.yaml \
+    exec -T db pg_restore -U rehab -d rehab_ai --clean --if-exists
+  ```
+
+- `SECRET_KEY` можна ротувати через `FORCE=1` у `set-aws-secrets.sh` і повторний деплой:
+  це завершує всі активні сесії.
+
+### 8. Витрати
+
+Орієнтовно для `eu-central-1` на on-demand: staging `t3.medium` + production `t3.large`,
+два EIP, 30 GB root для staging і 30 + 50 GB gp3 для production, S3, ECR, CloudWatch і
+Route 53 — близько **$100–115/міс**. Staging можна зупиняти (`aws ec2 stop-instances`) поза
+робочими годинами — тоді залишаються витрати на EBS, EIP та S3.
+
+### 9. Видалення
+
+Том даних production має `prevent_destroy = true` (див.
+`infra/modules/app-host/main.tf`), тому звичайний `terraform destroy` зупиниться. Щоб
+видалити середовище навмисно, спершу приберіть том із state:
+
+```bash
+cd infra/envs/production
+terraform state rm 'module.stack.module.host.aws_volume_attachment.data[0]'
+terraform state rm 'module.stack.module.host.aws_ebs_volume.data[0]'
+terraform destroy
+```
+
+У staging окремого тому немає (`data_volume_size = 0`), а бакети мають `force_destroy = true`,
+тому достатньо `terraform destroy`. У production бакети відео й артефактів захищені
+(`force_destroy = false`) — спорожніть їх перед `destroy`, інакше Terraform зупиниться.
+Снапшоти EBS лишаються після видалення й можуть коштувати гроші — приберіть їх у консолі
+EC2 → Snapshots, якщо вони більше не потрібні. State-бакет і таблиця блокувань мають
+`force_destroy = false` і не видаляються разом із середовищем. ECR-репозиторії спільні для
+обох середовищ, тому їх видаляють окремо.
+
+### Ручний сервер без AWS
+
+Без AWS стек усе ще можна підняти за [серверним шаблоном](.env.production.example) із
+локальним RustFS та власним reverse proxy. Заповніть `POSTGRES_PASSWORD`, `SECRET_KEY`,
+`S3_ACCESS_KEY`, `S3_SECRET_KEY`, HTTPS-адреси в `CORS_ORIGINS`, `VITE_API_BASE_URL`,
+`S3_PUBLIC_ENDPOINT_URL` і виконайте `docker compose up --build --wait`. Сайт і API мають
+бути на одному origin: проксі направляє `/api/*`, `/health` і `/docs` на бекенд, решту — на
+фронтенд (так само, як [`deploy/Caddyfile`](deploy/Caddyfile)). Проксі має зберігати `Host`
+і шлях для підписаних S3-запитів. Для production задайте
+`ENVIRONMENT=production` і `COOKIE_SECURE=true`; PostgreSQL і Redis не публікуються назовні.
 
 ## Ролі й авторизація
 
@@ -153,8 +321,9 @@ PostgreSQL та Redis доступні лише всередині Compose, де
 - `celery-worker` — фоновий воркер для аналізу відео.
 - `db` — PostgreSQL 16.
 - `redis` — Redis 7 (брокер Celery).
-- `s3` — S3-сумісне сховище відео (RustFS). `s3-init` створює бакет `S3_BUCKET` і
-  застосовує до нього дозволені джерела з `CORS_ORIGINS`.
+- `s3` — локальне S3-сумісне сховище відео (RustFS, профіль Compose `local-s3`).
+  `s3-init` створює бакет `S3_BUCKET` і застосовує дозволені джерела з `CORS_ORIGINS`.
+  В AWS ці сервіси не запускаються: бекенд працює з реальним S3 через IAM-роль хоста.
 
 ## Налаштування
 
@@ -183,8 +352,11 @@ access-токени недійсними.
 
 ## Безпека
 
-Для production застосуйте [серверні налаштування](#запуск-на-сервері).
+Для production застосуйте [розгортання в AWS](#розгортання-в-aws).
 
+- секрети зберігаються в SSM Parameter Store, а не в Git, Terraform state чи образах;
+- GitHub Actions не має довгоживучих ключів: доступ видається через OIDC на один запуск;
+- SSH вимкнений за замовчуванням, адміністрування йде через SSM Session Manager;
 - не виставляйте застосунок без обмеження частоти запитів на зовнішньому балансуванні;
 - замініть mock-платежі справжнім провайдером, перш ніж брати гроші за тарифи;
 - зверніть увагу, що роль лікаря видається одразу після реєстрації: за потреби додайте

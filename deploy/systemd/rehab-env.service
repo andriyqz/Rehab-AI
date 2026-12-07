@@ -1,0 +1,14 @@
+[Unit]
+Description=Render Rehab AI environment from SSM
+Wants=network-online.target
+After=network-online.target
+Before=rehab.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/rehab/deploy/render-env.sh
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target
