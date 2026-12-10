@@ -40,7 +40,7 @@ COMMAND_ID=$(aws ssm send-command \
   --region "$AWS_REGION" \
   --instance-ids "$INSTANCE_ID" \
   --document-name "AWS-RunShellScript" \
-  --comment "Deploy ${ENV_NAME} backend=${BACKEND_TAG} frontend=${FRONTEND_TAG}" \
+  --comment "Deploy ${ENV_NAME} ${BACKEND_TAG}" \
   --timeout-seconds 1800 \
   --parameters "file://${COMMANDS}" \
   --query 'Command.CommandId' \
