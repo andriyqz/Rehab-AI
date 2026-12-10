@@ -26,7 +26,7 @@ aws s3 cp "$BUNDLE" "s3://${ARTIFACTS_BUCKET}/${BUNDLE_KEY}" --only-show-errors
 cat >"$COMMANDS" <<EOF
 {
   "commands": [
-    "set -euo pipefail",
+    "set -eu",
     "aws s3 cp s3://${ARTIFACTS_BUCKET}/${BUNDLE_KEY} /tmp/rehab-deploy.tgz --only-show-errors",
     "rm -rf /opt/rehab/deploy /opt/rehab/compose.yaml /opt/rehab/compose.aws.yaml",
     "tar -xzf /tmp/rehab-deploy.tgz -C /opt/rehab",
