@@ -1,12 +1,26 @@
-name: Deploy staging
+name: Deploy
 
+# Manual deployment for either environment. The GitHub Environment provides the
+# protected branch approval for production and scopes the OIDC role and variables.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy.
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      ref:
+        description: Commit, branch or tag to deploy.
+        required: true
+        default: main
+        type: string
 
 concurrency:
-  group: deploy-staging
+  group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
 
 permissions:
@@ -16,8 +30,9 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     environment:
-      name: staging
+      name: ${{ inputs.environment }}
       url: https://${{ vars.SITE_DOMAIN }}
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -29,10 +44,10 @@ jobs:
       INSTANCE_ID: ${{ vars.INSTANCE_ID }}
       ARTIFACTS_BUCKET: ${{ vars.ARTIFACTS_BUCKET }}
       DEPLOY_ROLE_ARN: ${{ vars.DEPLOY_ROLE_ARN }}
-      BACKEND_TAG: sha-${{ github.sha }}
-      FRONTEND_TAG: staging-${{ github.sha }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Check required variables
         run: |
@@ -45,6 +60,20 @@ jobs:
             fi
           done
           exit "$missing"
+
+      # Repositories use IMMUTABLE tags, so a rerun of the same commit must reuse the
+      # images that are already in ECR instead of pushing the same tag again.
+      - name: Resolve image tags
+        id: tags
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+          echo "backend=sha-$sha" >>"$GITHUB_OUTPUT"
+          if [ "${{ inputs.environment }}" = "production" ]; then
+            echo "frontend=prod-$sha" >>"$GITHUB_OUTPUT"
+          else
+            echo "frontend=staging-$sha" >>"$GITHUB_OUTPUT"
+          fi
 
       - uses: docker/setup-buildx-action@v3
 
@@ -70,12 +99,12 @@ jobs:
               --query 'imageDetails[0].imageTags[0]' \
               --output text >/dev/null 2>&1
           }
-          if exists "$ECR_BACKEND_REPOSITORY" "$BACKEND_TAG"; then
+          if exists "$ECR_BACKEND_REPOSITORY" "${{ steps.tags.outputs.backend }}"; then
             echo "backend=true" >>"$GITHUB_OUTPUT"
           else
             echo "backend=false" >>"$GITHUB_OUTPUT"
           fi
-          if exists "$ECR_FRONTEND_REPOSITORY" "$FRONTEND_TAG"; then
+          if exists "$ECR_FRONTEND_REPOSITORY" "${{ steps.tags.outputs.frontend }}"; then
             echo "frontend=true" >>"$GITHUB_OUTPUT"
           else
             echo "frontend=false" >>"$GITHUB_OUTPUT"
@@ -88,7 +117,7 @@ jobs:
           context: ./backend
           platforms: linux/amd64
           push: true
-          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPOSITORY }}:${{ env.BACKEND_TAG }}
+          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPOSITORY }}:${{ steps.tags.outputs.backend }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
 
@@ -99,20 +128,24 @@ jobs:
           context: ./frontend
           platforms: linux/amd64
           push: true
-          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPOSITORY }}:${{ env.FRONTEND_TAG }}
+          tags: ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPOSITORY }}:${{ steps.tags.outputs.frontend }}
           build-args: |
             VITE_API_BASE_URL=https://${{ env.SITE_DOMAIN }}
-          cache-from: type=gha,scope=frontend-staging
-          cache-to: type=gha,scope=frontend-staging,mode=max
+          cache-from: type=gha,scope=frontend-${{ inputs.environment }}
+          cache-to: type=gha,scope=frontend-${{ inputs.environment }},mode=max
 
-      - name: Assume the staging deployment role
+      - name: Assume the deployment role
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Deploy on the EC2 host through SSM
-        run: ./scripts/aws-deploy.sh staging "$BACKEND_TAG" "$FRONTEND_TAG"
+        run: |
+          ./scripts/aws-deploy.sh \
+            "${{ inputs.environment }}" \
+            "${{ steps.tags.outputs.backend }}" \
+            "${{ steps.tags.outputs.frontend }}"
 
       - name: Public smoke test
         run: ./deploy/smoke-test.sh "https://${SITE_DOMAIN}"

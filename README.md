@@ -179,7 +179,7 @@ PostgreSQL**: Compose підключиться з новим паролем, а 
 після ручного підтвердження. Для `staging` захист не потрібен.
 
 Увімкніть branch protection для `main` з обов'язковими перевірками `Backend CI` і
-`Frontend CI`: staging деплоїться на кожен push, тому тести мають пройти до злиття.
+`Frontend CI`, щоб у `main` потрапляли лише перевірені зміни.
 
 ### 5. Перший деплой
 
@@ -191,23 +191,22 @@ aws ssm describe-instance-information --region eu-central-1 \
   --query 'InstanceInformationList[0].PingStatus' --output text
 ```
 
-Має бути `Online`. Після цього:
+Має бути `Online`. Після цього: Actions → `Deploy` → **Run workflow**, виберіть
+`environment` (`staging` або `production`) і ref (зазвичай `main`). Для `production`
+підтвердьте deployment, якщо ввімкнені Required reviewers.
 
-- **staging** — злийте зміни в `main`; workflow `Deploy staging` збере образи, завантажить
-  compose-бандл у S3 і виконає деплой через SSM;
-- **production** — Actions → `Deploy production` → Run workflow, виберіть ref (зазвичай
-  `main`) і підтвердьте deployment.
-
-Обидва workflow використовують незмінні теги (`sha-<commit>` для backend,
-`staging-<commit>` / `prod-<commit>` для frontend). Якщо образ із таким тегом уже є, він не
-перезаписується, а повторно використовується.
+Workflow збере образи, завантажить compose-бандл у S3 і виконає деплой через SSM. Він
+використовує незмінні теги (`sha-<commit>` для backend, `staging-<commit>` / `prod-<commit>`
+для frontend). Якщо образ із таким тегом уже є, він не перезаписується, а повторно
+використовується.
 
 ### 6. Оновлення, логи й відкат
 
 - Кожен деплой перевіряє `/health` на хості, а потім публічний `https://<домен>`. Якщо
   `docker compose up --wait` падає, `deploy/deploy.sh` автоматично повертає попередню пару
   образів із `/opt/rehab/.previous.env`.
-- Ручний відкат: запустіть `Deploy production` зі старішим ref — незмінні образи вже в ECR.
+- Ручний відкат: запустіть `Deploy` з `environment=production` і старішим ref — незмінні
+  образи вже в ECR.
 - Логи: `aws logs tail /rehab/staging/app --follow` (або `/rehab/production/app`).
 - Доступ до хоста без SSH: `aws ssm start-session --target <instance_id>`.
 - Стан: `systemctl status rehab.service`, `docker compose ps` у `/opt/rehab`.
