@@ -103,7 +103,12 @@ data "aws_iam_policy_document" "app" {
       "ssm:GetParameters",
       "ssm:GetParametersByPath",
     ]
-    resources = ["arn:aws:ssm:${local.region}:${local.account_id}:parameter${var.ssm_parameter_path}/*"]
+    # GetParametersByPath authorises against the path itself as well as its
+    # children, so both ARNs are required.
+    resources = [
+      "arn:aws:ssm:${local.region}:${local.account_id}:parameter${var.ssm_parameter_path}",
+      "arn:aws:ssm:${local.region}:${local.account_id}:parameter${var.ssm_parameter_path}/*",
+    ]
   }
 
   statement {
