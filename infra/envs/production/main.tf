@@ -41,7 +41,9 @@ module "stack" {
   ecr_frontend_repository = var.ecr_frontend_repository
 
   github_owner             = var.github_owner
+  github_owner_id          = var.github_owner_id
   github_repo              = var.github_repo
+  github_repo_id           = var.github_repo_id
   github_oidc_provider_arn = var.github_oidc_provider_arn
 
   email_delivery    = var.email_delivery

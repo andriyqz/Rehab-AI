@@ -8,8 +8,13 @@ route53_zone_name = "rehab.example.com"
 acme_email        = "admin@example.com"
 
 github_owner             = "andriyqz"
+github_owner_id          = "224087065"
 github_repo              = "Rehab-AI"
+github_repo_id           = "1388082406"
 github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+
+# Owner/repo IDs are required when GitHub issues immutable OIDC subject claims
+# (repositories renamed or transferred after 2026-07-15).
 
 instance_type    = "t3.large"
 data_volume_size = 50

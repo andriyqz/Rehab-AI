@@ -20,6 +20,18 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID. Set together with github_repo_id when the repository uses immutable OIDC subject claims (renamed or transferred after 2026-07-15)."
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID. Set together with github_owner_id when the repository uses immutable OIDC subject claims."
+  type        = string
+  default     = ""
+}
+
 variable "state_bucket_name" {
   description = "Globally unique S3 bucket for Terraform state. Empty uses <project>-tf-state-<account>."
   type        = string

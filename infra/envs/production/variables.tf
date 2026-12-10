@@ -87,6 +87,18 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID. Set together with github_repo_id when the repository uses immutable OIDC subject claims."
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID. Set together with github_owner_id when the repository uses immutable OIDC subject claims."
+  type        = string
+  default     = ""
+}
+
 variable "github_oidc_provider_arn" {
   description = "ARN of the GitHub Actions OIDC provider created by infra/bootstrap."
   type        = string

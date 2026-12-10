@@ -261,7 +261,9 @@ module "cicd" {
 
   environment          = var.environment
   github_owner         = var.github_owner
+  github_owner_id      = var.github_owner_id
   github_repo          = var.github_repo
+  github_repo_id       = var.github_repo_id
   oidc_provider_arn    = var.github_oidc_provider_arn
   instance_id          = module.host.instance_id
   artifacts_bucket_arn = aws_s3_bucket.artifacts.arn

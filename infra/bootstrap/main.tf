@@ -132,6 +132,15 @@ data "aws_iam_openid_connect_provider" "github" {
 
 locals {
   github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
+
+  # Repositories renamed/transferred after 2026-07-15 use immutable OIDC subject
+  # claims that include the owner and repository IDs, e.g.
+  # repo:owner@123/repo@456:environment:staging.
+  github_repo_subject = (
+    var.github_owner_id != "" && var.github_repo_id != ""
+    ? "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+    : "repo:${var.github_owner}/${var.github_repo}"
+  )
 }
 
 resource "aws_ecr_repository" "backend" {
@@ -192,9 +201,9 @@ data "aws_iam_policy_document" "github_build_assume_role" {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/main",
-        "repo:${var.github_owner}/${var.github_repo}:environment:staging",
-        "repo:${var.github_owner}/${var.github_repo}:environment:production",
+        "${local.github_repo_subject}:ref:refs/heads/main",
+        "${local.github_repo_subject}:environment:staging",
+        "${local.github_repo_subject}:environment:production",
       ]
     }
   }

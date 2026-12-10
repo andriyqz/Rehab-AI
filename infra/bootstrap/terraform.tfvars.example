@@ -1,7 +1,12 @@
-aws_region   = "eu-central-1"
-project      = "rehab-ai"
-github_owner = "andriyqz"
-github_repo  = "Rehab-AI"
+aws_region      = "eu-central-1"
+project         = "rehab-ai"
+github_owner    = "andriyqz"
+github_owner_id = "224087065"
+github_repo     = "Rehab-AI"
+github_repo_id  = "1388082406"
+
+# Owner/repo IDs are required when GitHub issues immutable OIDC subject claims
+# (repositories renamed or transferred after 2026-07-15).
 
 # Leave empty to derive them from the AWS account.
 state_bucket_name = ""

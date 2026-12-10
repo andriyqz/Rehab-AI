@@ -1,5 +1,15 @@
 data "aws_caller_identity" "current" {}
 
+locals {
+  # Repositories renamed/transferred after 2026-07-15 use immutable OIDC subject
+  # claims that include the owner and repository IDs.
+  github_repo_subject = (
+    var.github_owner_id != "" && var.github_repo_id != ""
+    ? "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+    : "repo:${var.github_owner}/${var.github_repo}"
+  )
+}
+
 data "aws_iam_policy_document" "assume_role" {
   statement {
     effect  = "Allow"
@@ -19,7 +29,7 @@ data "aws_iam_policy_document" "assume_role" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/${var.github_repo}:environment:${var.environment}"]
+      values   = ["${local.github_repo_subject}:environment:${var.environment}"]
     }
   }
 }
