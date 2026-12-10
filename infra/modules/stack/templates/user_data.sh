@@ -73,10 +73,16 @@ curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${AWS_ARCH}.zip" -o /t
 unzip -q -o /tmp/awscliv2.zip -d /tmp
 /tmp/aws/install --update
 
-curl -fsSL "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb" \
-  -o /tmp/amazon-ssm-agent.deb
-dpkg -i /tmp/amazon-ssm-agent.deb || apt-get -f install -y
-systemctl enable --now amazon-ssm-agent
+# Some Ubuntu AMIs already ship the SSM agent as a snap. Installing the .deb on top
+# of it fails, so use the preinstalled agent when present.
+if snap list amazon-ssm-agent >/dev/null 2>&1; then
+  systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
+else
+  curl -fsSL "https://s3.amazonaws.com/ec2-downloads-windows/SSMAgent/latest/debian_amd64/amazon-ssm-agent.deb" \
+    -o /tmp/amazon-ssm-agent.deb
+  dpkg -i /tmp/amazon-ssm-agent.deb || apt-get -f install -y
+  systemctl enable --now amazon-ssm-agent
+fi
 
 # ---------------------------------------------------------------------------
 # Small, non-secret instance configuration. Secrets are fetched from SSM later.
