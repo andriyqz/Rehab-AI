@@ -1,0 +1,11 @@
+aws_region   = "eu-central-1"
+project      = "rehab-ai"
+github_owner = "vovap2parbitrage"
+github_repo  = "Rehab-AI"
+
+# Leave empty to derive them from the AWS account.
+state_bucket_name = ""
+lock_table_name   = ""
+
+# Set to false if the AWS account already has the GitHub OIDC provider.
+create_github_oidc_provider = true

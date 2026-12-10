@@ -27,21 +27,37 @@ class StorageError(Exception):
     """Safe-to-show storage failure (never contains secrets or internal details)."""
 
 
-def _client(endpoint_url: str) -> Any:
-    return boto3.client(
-        "s3",
-        endpoint_url=endpoint_url,
-        aws_access_key_id=settings.s3_access_key,
-        aws_secret_access_key=settings.s3_secret_key,
-        region_name=settings.s3_region,
-        config=Config(
+def _client(endpoint_url: str | None) -> Any:
+    """Build an S3 client.
+
+    On AWS the endpoint and static credentials are empty: boto3 falls back to the
+    regional endpoint and the instance role. Locally the endpoint is RustFS and the
+    keys come from ``.env``.
+    """
+    client_kwargs: dict[str, Any] = {
+        "region_name": settings.s3_region,
+        "config": Config(
             signature_version="s3v4",
-            s3={"addressing_style": "path"},
+            s3={"addressing_style": settings.s3_addressing_style},
             connect_timeout=10,
             read_timeout=30,
             retries={"max_attempts": 3},
         ),
-    )
+    }
+    if endpoint_url:
+        client_kwargs["endpoint_url"] = endpoint_url
+    if settings.s3_access_key and settings.s3_secret_key:
+        client_kwargs["aws_access_key_id"] = settings.s3_access_key
+        client_kwargs["aws_secret_access_key"] = settings.s3_secret_key
+    return boto3.client("s3", **client_kwargs)
+
+
+def _internal_endpoint() -> str | None:
+    return settings.s3_endpoint_url or None
+
+
+def _public_endpoint() -> str | None:
+    return settings.s3_public_endpoint_url or settings.s3_endpoint_url or None
 
 
 def max_video_bytes() -> int:
@@ -69,8 +85,7 @@ def create_upload(owner_id: str, content_type: str) -> dict[str, Any]:
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise ValueError("Unsupported content type")
     key = new_video_key(owner_id, content_type)
-    public_url = settings.s3_public_endpoint_url or settings.s3_endpoint_url
-    post = _client(public_url).generate_presigned_post(
+    post = _client(_public_endpoint()).generate_presigned_post(
         Bucket=settings.s3_bucket,
         Key=key,
         Fields={"Content-Type": content_type},
@@ -86,7 +101,7 @@ def create_upload(owner_id: str, content_type: str) -> dict[str, Any]:
 def download_video(key: str, dest: Path) -> None:
     """Copy one object to `dest`, refusing anything over the size limit."""
     limit = max_video_bytes()
-    client = _client(settings.s3_endpoint_url)
+    client = _client(_internal_endpoint())
     try:
         head = client.head_object(Bucket=settings.s3_bucket, Key=key)
         if head["ContentLength"] > limit:
@@ -106,7 +121,7 @@ def download_video(key: str, dest: Path) -> None:
 def upload_video(key: str, video: BinaryIO, content_type: str) -> None:
     """Store a demo video in the configured bucket."""
     try:
-        _client(settings.s3_endpoint_url).put_object(
+        _client(_internal_endpoint()).put_object(
             Bucket=settings.s3_bucket, Key=key, Body=video, ContentType=content_type
         )
     except (ClientError, BotoCoreError) as exc:
@@ -118,20 +133,19 @@ def delete_video(key: str) -> None:
     if not is_valid_key(key):
         raise StorageError("Invalid video key.")
     try:
-        _client(settings.s3_endpoint_url).delete_object(
+        _client(_internal_endpoint()).delete_object(
             Bucket=settings.s3_bucket,
             Key=key,
         )
     except (ClientError, BotoCoreError) as exc:
         raise StorageError("Could not delete the video.") from exc
 
+
 def create_video_url(key: str) -> str:
     if not is_valid_key(key):
         raise StorageError("Invalid video key.")
     try:
-        return _client(
-            settings.s3_public_endpoint_url or settings.s3_endpoint_url
-        ).generate_presigned_url(
+        return _client(_public_endpoint()).generate_presigned_url(
             "get_object",
             Params={
                 "Bucket": settings.s3_bucket,

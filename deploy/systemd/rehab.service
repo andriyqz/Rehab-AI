@@ -1,0 +1,22 @@
+[Unit]
+Description=Rehab AI Docker Compose stack
+Requires=docker.service rehab-env.service
+After=docker.service network-online.target rehab-env.service
+Wants=network-online.target
+ConditionPathExists=/opt/rehab/.current.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/rehab
+EnvironmentFile=/opt/rehab/.current.env
+# On reboot the images are usually already local. A temporarily unavailable ECR must
+# not keep the site down, so the pull is best-effort.
+ExecStartPre=-/opt/rehab/deploy/ecr-login.sh
+ExecStartPre=-/usr/bin/docker compose --env-file .env -f compose.yaml -f compose.aws.yaml pull
+ExecStart=/usr/bin/docker compose --env-file .env -f compose.yaml -f compose.aws.yaml up -d --remove-orphans
+ExecStop=/usr/bin/docker compose --env-file .env -f compose.yaml -f compose.aws.yaml down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

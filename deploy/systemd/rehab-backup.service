@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Rehab AI PostgreSQL to S3
+After=docker.service rehab.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rehab/deploy/backup-db.sh
+TimeoutStartSec=900

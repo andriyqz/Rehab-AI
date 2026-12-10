@@ -60,7 +60,7 @@ tests/
 3. Створіть кореневий `.env` із [шаблону Compose](../.env.example) та підніміть залежні
    сервіси з кореня репозиторію.
    ```bash
-   docker compose up -d db redis s3 s3-init
+   docker compose --profile local-s3 up -d db redis s3 s3-init
    ```
    Порти хоста відрізняються від типових (PostgreSQL `5433`, Redis `6380`),
    тому підправте `DATABASE_URL` і `REDIS_URL` у `backend/.env`.

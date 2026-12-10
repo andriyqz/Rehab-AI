@@ -1,0 +1,30 @@
+aws_region = "eu-central-1"
+project    = "rehab-ai"
+
+# Replace with real values. Either an existing Route 53 zone, or leave
+# route53_zone_name empty and manage the domain elsewhere (for example DuckDNS).
+domain            = "rehab.example.com"
+route53_zone_name = "rehab.example.com"
+acme_email        = "admin@example.com"
+
+github_owner             = "vovap2parbitrage"
+github_repo              = "Rehab-AI"
+github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+
+instance_type    = "t3.large"
+data_volume_size = 50
+
+# Emails are sent through SES. Verify the domain and request production access in
+# the SES console before relying on it. SMTP credentials are set separately with
+# scripts/set-aws-secrets.sh.
+email_delivery    = "smtp"
+smtp_host         = "email-smtp.eu-central-1.amazonaws.com"
+smtp_from_email   = "no-reply@rehab.example.com"
+manage_ses_domain = true
+
+# Recommended: receive CloudWatch alarm emails.
+sns_email = "admin@example.com"
+
+# Leave empty to derive globally unique bucket names from the AWS account id.
+videos_bucket_name    = ""
+artifacts_bucket_name = ""

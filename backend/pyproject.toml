@@ -16,7 +16,9 @@ dependencies = [
   "redis>=5.0",
   "celery[redis]>=5.4",
   "numpy~=1.26",
-  "mediapipe==0.10.14",
+  # 0.10.14 was removed from PyPI. Stay on the legacy solutions API (<0.10.22),
+  # which still provides mediapipe.python.solutions.pose.
+  "mediapipe>=0.10.15,<0.10.22",
   "opencv-python-headless~=4.9",
   "scipy>=1.11",
   "boto3>=1.34",

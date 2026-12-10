@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,13 +25,17 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://rehab:rehab@localhost:5432/rehab_ai"
     redis_url: str = "redis://localhost:6379/0"
 
-    # S3-compatible video storage (any S3-compatible service).
-    s3_endpoint_url: str = "http://localhost:9000"
+    # S3-compatible video storage (any S3-compatible service). Leave the endpoint and
+    # credentials empty on AWS: boto3 then uses the regional S3 endpoint and the
+    # instance role, so no long-lived access keys are needed.
+    s3_endpoint_url: str = ""
     # Address clients use to reach storage; defaults to s3_endpoint_url.
     s3_public_endpoint_url: str | None = None
     s3_bucket: str = "rehab-videos"
-    s3_access_key: str = "minioadmin"
-    s3_secret_key: str = "minioadmin"
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    # Path-style is required by RustFS/MinIO locally; AWS S3 prefers virtual-hosted.
+    s3_addressing_style: Literal["path", "virtual"] = "path"
     s3_region: str = "us-east-1"
     upload_url_expire_seconds: int = 600
     max_video_mb: int = 100
