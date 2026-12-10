@@ -332,6 +332,7 @@ locals {
     CORS_ORIGINS            = local.site_url
     COOKIE_SECURE           = "true"
     FRONTEND_URL            = local.site_url
+    VITE_API_BASE_URL       = local.site_url
     SITE_DOMAIN             = var.domain
     ACME_EMAIL              = var.acme_email
     S3_BUCKET               = module.videos.bucket_name
