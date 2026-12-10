@@ -1,7 +1,8 @@
 aws_region = "eu-central-1"
 project    = "rehab-ai"
 
-# Replace with real values. The Route 53 zone must already exist.
+# Replace with real values. Either an existing Route 53 zone, or leave
+# route53_zone_name empty and manage the domain elsewhere (for example DuckDNS).
 domain            = "rehab.example.com"
 route53_zone_name = "rehab.example.com"
 acme_email        = "admin@example.com"

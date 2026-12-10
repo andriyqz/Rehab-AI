@@ -56,6 +56,8 @@ data "aws_ami" "ubuntu" {
 }
 
 data "aws_route53_zone" "main" {
+  count = var.route53_zone_name != "" ? 1 : 0
+
   name         = var.route53_zone_name
   private_zone = false
 }
@@ -247,8 +249,9 @@ module "observability" {
 
 module "dns" {
   source = "../dns"
+  count  = var.route53_zone_name != "" ? 1 : 0
 
-  zone_id     = data.aws_route53_zone.main.zone_id
+  zone_id     = data.aws_route53_zone.main[0].zone_id
   record_name = var.domain
   target_ip   = module.host.public_ip
 }
@@ -274,6 +277,13 @@ resource "aws_ses_domain_identity" "domain" {
   count = var.manage_ses_domain ? 1 : 0
 
   domain = var.route53_zone_name
+
+  lifecycle {
+    precondition {
+      condition     = var.route53_zone_name != ""
+      error_message = "manage_ses_domain requires route53_zone_name, because SES verification needs Route 53 DNS records. Leave manage_ses_domain = false for hosts without a Route 53 zone."
+    }
+  }
 }
 
 resource "aws_ses_domain_dkim" "domain" {
@@ -285,7 +295,7 @@ resource "aws_ses_domain_dkim" "domain" {
 resource "aws_route53_record" "ses_verification" {
   count = var.manage_ses_domain ? 1 : 0
 
-  zone_id = data.aws_route53_zone.main.zone_id
+  zone_id = one(data.aws_route53_zone.main[*].zone_id)
   name    = "_amazonses.${aws_ses_domain_identity.domain[0].domain}"
   type    = "TXT"
   ttl     = 600
@@ -295,7 +305,7 @@ resource "aws_route53_record" "ses_verification" {
 resource "aws_route53_record" "ses_dkim" {
   count = var.manage_ses_domain ? 3 : 0
 
-  zone_id = data.aws_route53_zone.main.zone_id
+  zone_id = one(data.aws_route53_zone.main[*].zone_id)
   name    = "${aws_ses_domain_dkim.domain[0].dkim_tokens[count.index]}._domainkey"
   type    = "CNAME"
   ttl     = 600

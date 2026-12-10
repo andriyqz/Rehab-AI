@@ -1,5 +1,5 @@
 output "domain" {
-  value = module.dns.fqdn
+  value = var.route53_zone_name != "" ? module.dns[0].fqdn : var.domain
 }
 
 output "instance_id" {

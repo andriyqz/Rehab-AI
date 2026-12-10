@@ -101,7 +101,8 @@ Internet ── 80/443 ──▶ Caddy ─┬─▶ frontend (nginx, SPA)
 
 - AWS CLI v2 з правами створювати IAM, S3, EC2, ECR, Route 53, SES, SSM, CloudWatch і DLM;
 - Terraform >= 1.9;
-- зареєстрований домен у Route 53 (hosted zone уже існує);
+- домен: або існуюча зона Route 53, або безкоштовний субдомен
+  [DuckDNS](https://www.duckdns.org) (див. [«Варіант без власного домену»](#варіант-без-власного-домену-duckdns));
 - доступ до SES: на staging листи не надсилаються, для production потрібно підтвердити
   домен і вийти з sandbox, інакше SES приймає листи лише на перевірені адреси.
 
@@ -128,18 +129,41 @@ cd infra/envs/staging          # так само для infra/envs/production
 cp terraform.tfvars.example terraform.tfvars
 cp backend.hcl.example backend.hcl
 # У backend.hcl впишіть state_bucket і lock_table з bootstrap, у terraform.tfvars —
-# домен, зону Route 53, acme_email, GitHub і ARN OIDC provider.
+# домен, зону Route 53 (або порожню, якщо DNS в іншому місці), acme_email, GitHub і
+# ARN OIDC provider.
 terraform init -backend-config=backend.hcl
 terraform apply
 ```
 
-Terraform створить EC2-хост (Ubuntu 24.04), Elastic IP, A-запис у Route 53, S3-бакети для відео
-й артефактів, IAM-роль хоста, SSM-параметри, CloudWatch-лог-групу й алерти. У production
-додається окремий EBS-том для даних із політикою щоденних снапшотів; у staging база живе на
-кореневому томі. Перший запуск cloud-init встановлює Docker, AWS CLI й SSM-агент; це займає
-кілька хвилин.
+Terraform створить EC2-хост (Ubuntu 24.04), Elastic IP, A-запис у Route 53 (якщо зона
+вказана), S3-бакети для відео й артефактів, IAM-роль хоста, SSM-параметри, CloudWatch-лог-групу
+й алерти. У production додається окремий EBS-том для даних із політикою щоденних снапшотів; у
+staging база живе на кореневому томі. Перший запуск cloud-init встановлює Docker, AWS CLI й
+SSM-агент; це займає кілька хвилин.
 
 Повторіть у `infra/envs/production` зі своїми доменом і `terraform.tfvars`.
+
+### Варіант без власного домену (DuckDNS)
+
+Якщо купувати домен не хочете, використовуйте безкоштовний субдомен DuckDNS. Він є в Public
+Suffix List, тому Let's Encrypt видає на нього звичайний сертифікат.
+
+1. Увійдіть на [duckdns.org](https://www.duckdns.org) і створіть субдомен, наприклад
+   `rehab-ai-staging` → `rehab-ai-staging.duckdns.org`.
+2. У `terraform.tfvars`:
+   ```hcl
+   domain            = "rehab-ai-staging.duckdns.org"
+   route53_zone_name = ""
+   ```
+3. Після `terraform apply` візьміть Elastic IP і впишіть його в DuckDNS:
+   ```bash
+   terraform output -raw public_ip
+   ```
+4. Тільки після цього запускайте перший деплой — Caddy отримає сертифікат, коли імʼя вже
+   вказує на хост.
+
+Обмеження: DuckDNS вміє лише A-запис. Для production-SES потрібні TXT/CNAME, тому з DuckDNS
+лишайте `manage_ses_domain = false` (листи через лог або зовнішній SMTP).
 
 ### 3. Секрети
 

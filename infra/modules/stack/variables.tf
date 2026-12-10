@@ -29,8 +29,9 @@ variable "domain" {
 }
 
 variable "route53_zone_name" {
-  description = "Existing Route 53 hosted zone, for example rehab.example.com."
+  description = "Existing Route 53 hosted zone, for example rehab.example.com. Empty skips Route 53 and the domain must be managed elsewhere (for example DuckDNS)."
   type        = string
+  default     = ""
 }
 
 variable "acme_email" {
