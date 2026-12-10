@@ -9,7 +9,9 @@ x-aws-logging: &aws-logging
   options:
     awslogs-group: ${LOG_GROUP:?Set LOG_GROUP in .env}
     awslogs-region: ${AWS_REGION:?Set AWS_REGION in .env}
-    awslogs-stream-prefix: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME in .env}
+    # awslogs-stream-prefix is an ECS option; Docker uses `tag` (or
+    # awslogs-stream) to name the CloudWatch stream. Container names are unique.
+    tag: "{{.Name}}"
 
 services:
   caddy:
