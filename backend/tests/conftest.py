@@ -69,6 +69,11 @@ TEST_PASSWORD_HASH = hash_password(TEST_PASSWORD)
 # The test client talks plain HTTP, where a Secure cookie would never be sent back.
 settings.cookie_secure = False
 
+# Signing a presigned URL only needs a key pair; tests never talk to a real bucket.
+# Without this the demo-seed test fails on machines that do not configure S3.
+settings.s3_access_key = settings.s3_access_key or "test-access-key"
+settings.s3_secret_key = settings.s3_secret_key or "test-secret-key"
+
 _database_ready = False
 
 
