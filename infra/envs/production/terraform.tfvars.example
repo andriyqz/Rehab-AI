@@ -7,7 +7,7 @@ domain            = "rehab.example.com"
 route53_zone_name = "rehab.example.com"
 acme_email        = "admin@example.com"
 
-github_owner             = "vovap2parbitrage"
+github_owner             = "andriyqz"
 github_repo              = "Rehab-AI"
 github_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
 

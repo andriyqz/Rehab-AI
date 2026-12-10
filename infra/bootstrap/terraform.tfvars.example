@@ -1,6 +1,6 @@
 aws_region   = "eu-central-1"
 project      = "rehab-ai"
-github_owner = "vovap2parbitrage"
+github_owner = "andriyqz"
 github_repo  = "Rehab-AI"
 
 # Leave empty to derive them from the AWS account.
