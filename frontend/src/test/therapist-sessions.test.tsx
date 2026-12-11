@@ -8,6 +8,7 @@ import { getSessionVideoUrl, listPatientSessions } from '../api/sessions'
 import { PatientSessionsCard } from '../components/PatientSessionsCard'
 
 vi.mock('../api/sessions', () => ({
+  getSessionPoseTrack: vi.fn(async () => null),
   listPatientSessions: vi.fn(),
   getSessionVideoUrl: vi.fn(),
 }))
@@ -109,7 +110,9 @@ describe('Sessions of a patient (therapist view)', () => {
     expect(within(details).getByText('Праве коліно')).toBeInTheDocument()
     expect(within(details).getByText(/Праве коліно: надто зігнуто/)).toBeInTheDocument()
 
-    await user.click(within(details).getByRole('button', { name: 'Переглянути відео виконання' }))
+    await user.click(
+      within(details).getByRole('button', { name: 'Переглянути відео з розбором помилок' }),
+    )
 
     expect(
       await within(details).findByRole('button', { name: 'Сховати відео' }),
@@ -128,7 +131,7 @@ describe('Sessions of a patient (therapist view)', () => {
 
     expect(screen.getByText('Аналіз ще не доступний')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Переглянути відео виконання' }),
+      screen.queryByRole('button', { name: 'Переглянути відео з розбором помилок' }),
     ).not.toBeInTheDocument()
   })
 

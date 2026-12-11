@@ -11,6 +11,9 @@ class PoseSequence:
     visibility: np.ndarray
     detected: np.ndarray
     fps: float
+    # Size of the analysed frames in pixels; `points` are in this space.
+    width: int = 0
+    height: int = 0
 
 
 def extract_pose(video_path: str) -> PoseSequence:
@@ -22,6 +25,7 @@ def extract_pose(video_path: str) -> PoseSequence:
         fps = 30.0
 
     points, visibility, detected = [], [], []
+    width = height = 0
     with mp_pose.Pose(
         static_image_mode=False,
         model_complexity=1,
@@ -33,6 +37,7 @@ def extract_pose(video_path: str) -> PoseSequence:
             if not ok:
                 break
             h, w = frame.shape[:2]
+            width, height = w, h
             result = pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
             if result.pose_landmarks:
                 lm = result.pose_landmarks.landmark
@@ -50,4 +55,6 @@ def extract_pose(video_path: str) -> PoseSequence:
         visibility=np.array(visibility),
         detected=np.array(detected),
         fps=float(fps),
+        width=int(width),
+        height=int(height),
     )

@@ -57,6 +57,14 @@ class TrainingSession(Base):
         nullable=True,
     )
 
+    # Where the patient's joints are in each frame of the video, for drawing the analysis
+    # over it (see services/comparison/pose_track.py). Large, so it is only loaded on request.
+    pose_track: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON,
+        nullable=True,
+        deferred=True,
+    )
+
     # The exercise version the video was scored against; empty for sessions without analysis.
     exercise_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("exercise_versions.id"),

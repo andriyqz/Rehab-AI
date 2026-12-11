@@ -23,7 +23,13 @@ export function SessionEvidence({ sessionId, score, hasVideo, deviations }: Sess
           errors={analysis.errors}
         />
       )}
-      {hasVideo && <SessionVideo sessionId={sessionId} />}
+      {hasVideo && (
+        <SessionVideo
+          sessionId={sessionId}
+          errors={analysis.errors}
+          joints={analysis.jointScores ? Object.keys(analysis.jointScores) : undefined}
+        />
+      )}
     </>
   )
 }

@@ -19,6 +19,7 @@ def record_session(
     report: dict,
     video_key: str | None = None,
     exercise_version_id: str | None = None,
+    pose_track: dict | None = None,
 ) -> str:
     """Create the session for a successful analysis and return its id.
 
@@ -42,6 +43,7 @@ def record_session(
         joint_deviations=deviations,
         pain_score=pain_score,
         video_key=video_key,
+        pose_track=pose_track if video_key else None,
         exercise_version_id=UUID(exercise_version_id) if exercise_version_id else None,
         completed_at=datetime.now(UTC),
     )

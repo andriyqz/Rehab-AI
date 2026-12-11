@@ -136,9 +136,41 @@ def test_done_report_is_saved_as_a_session_with_the_video(monkeypatch, deleted):
     assert result == {"status": "done", "score": 9.0, "session_id": "session-1"}
     # The session remembers the exercise version the video was scored against.
     assert saved == [
-        (ASSIGNMENT, "task-1", 2, {"status": "done", "score": 9.0}, PAT, "version-1")
+        (ASSIGNMENT, "task-1", 2, {"status": "done", "score": 9.0}, PAT, "version-1", None)
     ]
     assert deleted == []  # the video now belongs to the session
+
+
+def test_pose_track_is_saved_with_the_session_but_not_returned(monkeypatch, deleted):
+    saved = []
+    track = {"version": 1, "frames": [None]}
+
+    def fake_record(*args):
+        saved.append(args)
+        return "session-1"
+
+    monkeypatch.setattr(comparison_analysis, "download_video", _fake_download)
+    monkeypatch.setattr(
+        comparison_analysis,
+        "compare",
+        lambda *a: {"status": "done", "score": 9.0, "pose_track": track},
+    )
+    monkeypatch.setattr(comparison_analysis, "record_session", fake_record)
+
+    result = analyze_video_task.run(REF, PAT, ["torso"], {}, ASSIGNMENT, None, "task-1", "v-1")
+
+    assert "pose_track" not in result
+    assert saved[0][6] == track
+    assert "pose_track" not in saved[0][3]  # not duplicated in the stored report
+
+
+def test_plain_comparison_does_not_return_the_pose_track(monkeypatch):
+    monkeypatch.setattr(comparison_analysis, "download_video", _fake_download)
+    monkeypatch.setattr(
+        comparison_analysis, "compare", lambda *a: {"status": "done", "pose_track": {}}
+    )
+
+    assert analyze_video_task.run(REF, PAT, ["torso"], {}) == {"status": "done"}
 
 
 @pytest.mark.parametrize("status", ["rerecord", "no_repetitions"])

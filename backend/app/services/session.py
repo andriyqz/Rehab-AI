@@ -125,6 +125,21 @@ def get_session_video_url(
         raise HTTPException(status_code=502, detail="Could not open video") from exc
 
 
+def get_session_pose_track(
+    db: Session,
+    session_id: UUID,
+    user: User,
+) -> dict:
+    session = db.get(TrainingSession, session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    require_patient_access(_patient_id_of(session), user, db)
+    # Sessions analysed before the track was kept, or saved without a video, have none.
+    if session.video_key is None or not session.pose_track:
+        raise HTTPException(status_code=404, detail="Pose track not found")
+    return session.pose_track
+
+
 def get_session(
     db: Session,
     session_id: UUID,

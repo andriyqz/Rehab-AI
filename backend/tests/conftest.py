@@ -54,6 +54,7 @@ NO_DATABASE_MODULES = {
     "test_health",
     "test_security",
     "test_pose",
+    "test_pose_track",
     "test_pose_mapping",
     "test_repetitions",
     "test_scoring",

@@ -23,5 +23,16 @@ class SessionVideoRead(BaseModel):
     url: str
 
 
+class SessionPoseTrackRead(BaseModel):
+    """Joint positions per frame of the session video (see services/comparison/pose_track.py)."""
+
+    version: int
+    fps: float = Field(gt=0)
+    width: int
+    height: int
+    landmarks: list[int]
+    frames: list[list[float | None] | None]
+
+
 class PatientSessionCreate(BaseModel):
     pain_score: int | None = Field(default=None, ge=0, le=10)

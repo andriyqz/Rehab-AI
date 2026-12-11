@@ -6,6 +6,7 @@ import { ErrorMessage } from '../../components/ErrorMessage'
 import { ArrowRightIcon, CheckIcon, ClockIcon } from '../../components/Icons'
 import { Loading } from '../../components/Loading'
 import { PageHeading } from '../../components/PageHeading'
+import { SessionVideo } from '../../components/SessionVideo'
 import { analysisNotice } from '../../lib/analysisNotice'
 import { formatDay, formatWeekdays } from '../../lib/assignmentSchedule'
 import { usePatientData, usePatientWorkspace } from '../../lib/usePatientWorkspace'
@@ -191,6 +192,22 @@ export function PatientExerciseExecutionPage() {
               </Link>
             </div>
           </section>
+          {saved?.session_id && (
+            <section className="card exercise-execution__review" aria-labelledby="review-heading">
+              <p className="eyebrow">Розбір виконання</p>
+              <h2 id="review-heading">Перегляньте свої помилки</h2>
+              <p>
+                Суглоби, які відхилилися від еталона більше, ніж дозволив лікар, підсвічуються на
+                відео червоним. Натисніть на позначку під відео, щоб перейти до помилки.
+              </p>
+              <SessionVideo
+                sessionId={saved.session_id}
+                errors={saved.errors}
+                joints={saved.joint_scores ? Object.keys(saved.joint_scores) : undefined}
+                initiallyOpen
+              />
+            </section>
+          )}
           <AskForHelpForm sessionId={savedSessionId} />
         </>
       ) : (

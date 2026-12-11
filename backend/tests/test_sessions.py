@@ -245,6 +245,69 @@ def test_session_read_says_when_it_has_a_video_but_never_shows_the_key(
     assert VIDEO_KEY not in str(body) + str(mine)
 
 
+POSE_TRACK = {
+    "version": 1,
+    "fps": 30.0,
+    "width": 640,
+    "height": 480,
+    "landmarks": [0, 11],
+    "frames": [[0.5, 0.1, 0.4, None], None],
+}
+
+
+def test_patient_and_therapist_can_read_the_pose_track(
+    api, login, therapist, patient_user, seed_patient, seed_assignment, db_session
+):
+    assignment = seed_assignment(seed_patient(patient_user, therapist))
+    session = _session_with_video(db_session, assignment)
+    session.pose_track = POSE_TRACK
+    db_session.commit()
+
+    for user in (patient_user, therapist):
+        login(user)
+        response = api.get(f"/api/v1/sessions/{session.id}/pose-track")
+        assert response.status_code == 200
+        assert response.json() == POSE_TRACK
+
+
+def test_pose_track_is_not_part_of_the_session(
+    api, login, therapist, patient_user, seed_patient, seed_assignment, db_session
+):
+    assignment = seed_assignment(seed_patient(patient_user, therapist))
+    session = _session_with_video(db_session, assignment)
+    session.pose_track = POSE_TRACK
+    db_session.commit()
+    login(patient_user)
+
+    body = api.get(f"/api/v1/sessions/{session.id}").json()
+
+    assert "pose_track" not in body
+    assert "frames" not in str(body)
+
+
+def test_session_without_a_pose_track_has_none(
+    api, login, therapist, patient_user, seed_patient, seed_assignment, db_session
+):
+    assignment = seed_assignment(seed_patient(patient_user, therapist))
+    session = _session_with_video(db_session, assignment)
+    login(patient_user)
+
+    assert api.get(f"/api/v1/sessions/{session.id}/pose-track").status_code == 404
+
+
+def test_other_patient_cannot_read_the_pose_track(
+    api, login, therapist, patient_user, other_patient_user, seed_patient, seed_assignment,
+    db_session,
+):
+    assignment = seed_assignment(seed_patient(patient_user, therapist))
+    session = _session_with_video(db_session, assignment)
+    session.pose_track = POSE_TRACK
+    db_session.commit()
+    login(other_patient_user)
+
+    assert api.get(f"/api/v1/sessions/{session.id}/pose-track").status_code == 403
+
+
 def test_unknown_session_video_is_404(api, login, patient_user):
     login(patient_user)
     assert api.get(f"/api/v1/sessions/{uuid.uuid4()}/video").status_code == 404
