@@ -55,7 +55,7 @@ import { refreshSession } from '../auth/session'
 import { getMyPlan, listPlans, purchasePlan, type Plan, type TherapistPlan } from '../api/plans'
 import { PricingPage } from '../pages/PricingPage'
 import { getComparison, startComparison, type ComparisonResult } from '../api/comparisons'
-import { getSessionVideoUrl, listPatientSessions } from '../api/sessions'
+import { getSessionPoseTrack, getSessionVideoUrl, listPatientSessions } from '../api/sessions'
 import { getExerciseVideoUrl, uploadVideo } from '../api/uploads'
 import { changePassword, fetchCurrentUser, type AuthSession, type UserProfile } from '../api/auth'
 import { ProfilePage } from '../pages/profile/ProfilePage'
@@ -105,6 +105,7 @@ vi.mock('../api/comparisons', () => ({
 }))
 
 vi.mock('../api/sessions', () => ({
+  getSessionPoseTrack: vi.fn(async () => null),
   getSessionVideoUrl: vi.fn(),
   listPatientSessions: vi.fn(),
 }))
@@ -906,6 +907,22 @@ describe('Patient access and cabinet pages', () => {
       await waitFor(() => expect(listPatientAssignments).toHaveBeenCalledTimes(2))
     })
 
+    it('opens the analysed video with the errors marked right after the analysis', async () => {
+      vi.mocked(getSessionVideoUrl).mockResolvedValue('https://storage.test/session.mp4')
+      const user = await openExecution()
+      await user.click(screen.getByRole('button', { name: 'Надіслати на аналіз' }))
+
+      expect(
+        await screen.findByRole('heading', { name: 'Перегляньте свої помилки' }),
+      ).toBeInTheDocument()
+      expect(await screen.findByLabelText('Відео виконання з розбором помилок')).toHaveAttribute(
+        'src',
+        'https://storage.test/session.mp4',
+      )
+      expect(getSessionVideoUrl).toHaveBeenCalledWith('session-9')
+      expect(getSessionPoseTrack).toHaveBeenCalledWith('session-9')
+    })
+
     it('lets the patient ask the doctor about the session created by the analysis', async () => {
       const user = await openExecution()
       await user.click(screen.getByRole('button', { name: 'Надіслати на аналіз' }))
@@ -1357,7 +1374,7 @@ describe('Patient access and cabinet pages', () => {
     expect(screen.getByText('Праве коліно')).toBeInTheDocument()
     expect(screen.getByText('Помилок техніки не виявлено.')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Переглянути відео виконання' }))
+    await user.click(screen.getByRole('button', { name: 'Переглянути відео з розбором помилок' }))
 
     expect(await screen.findByRole('button', { name: 'Сховати відео' })).toBeInTheDocument()
     expect(getSessionVideoUrl).toHaveBeenCalledWith('session-1')

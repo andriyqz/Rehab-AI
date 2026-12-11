@@ -59,6 +59,9 @@ def analyze_video_task(
             _discard_video(patient_key)
         return {"status": "failed", "message": "Analysis failed."}
 
+    # The joint positions are stored with the session, never kept in the task result.
+    pose_track = report.pop("pose_track", None)
+
     # Without an assignment this is a plain comparison: nothing to save or clean up.
     if not (assignment_id and task_id):
         return report
@@ -66,7 +69,13 @@ def analyze_video_task(
     if report.get("status") == "done":
         try:
             session_id = record_session(
-                assignment_id, task_id, pain_score, report, patient_key, exercise_version_id
+                assignment_id,
+                task_id,
+                pain_score,
+                report,
+                patient_key,
+                exercise_version_id,
+                pose_track,
             )
         except Exception:
             logger.exception("Could not save the session for comparison %s", task_id)

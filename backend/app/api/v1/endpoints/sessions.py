@@ -11,6 +11,7 @@ from app.schemas.pagination import Page
 from app.schemas.session import (
     PatientSessionCreate,
     SessionCreate,
+    SessionPoseTrackRead,
     SessionRead,
     SessionVideoRead,
 )
@@ -71,3 +72,15 @@ def get_session_video(
     db: Session = Depends(get_db),
 ) -> SessionVideoRead:
     return SessionVideoRead(url=session.get_session_video_url(db, session_id, user))
+
+
+@router.get("/{session_id}/pose-track", response_model=SessionPoseTrackRead)
+def get_session_pose_track(
+    session_id: UUID,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> SessionPoseTrackRead:
+    """Joint positions of every frame of the session video, to draw the analysis over it."""
+    return SessionPoseTrackRead.model_validate(
+        session.get_session_pose_track(db, session_id, user)
+    )

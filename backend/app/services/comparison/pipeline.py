@@ -12,6 +12,7 @@ from app.services.comparison.angles import (
 )
 from app.services.comparison.dtw import dtw_path
 from app.services.comparison.pose import PoseSequence, extract_pose
+from app.services.comparison.pose_track import build_pose_track
 from app.services.comparison.repetitions import split_repetitions
 from app.services.comparison.scoring import score_repetition
 from app.services.comparison.signal_utils import smooth
@@ -104,4 +105,6 @@ def compare(
         "joint_scores": {j: round(s, 1) for j, s in joint_scores.items()},
         "errors": errors,
         "quality": quality,
+        # Taken out by the worker and stored with the session, never sent with the result.
+        "pose_track": build_pose_track(pat_seq),
     }

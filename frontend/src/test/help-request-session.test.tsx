@@ -7,6 +7,7 @@ import { getSessionVideoUrl } from '../api/sessions'
 import { HelpRequestList } from '../components/HelpRequestList'
 
 vi.mock('../api/sessions', () => ({
+  getSessionPoseTrack: vi.fn(async () => null),
   getSessionVideoUrl: vi.fn(),
   listPatientSessions: vi.fn(),
 }))
@@ -56,7 +57,7 @@ describe('The session behind a patient question (therapist view)', () => {
     await user.click(screen.getByText('Сесія · оцінка 8.5 із 10 · є відео'))
 
     expect(screen.getByText(/Праве коліно: надто зігнуто/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Переглянути відео виконання' }))
+    await user.click(screen.getByRole('button', { name: 'Переглянути відео з розбором помилок' }))
     expect(await screen.findByRole('button', { name: 'Сховати відео' })).toBeInTheDocument()
     expect(getSessionVideoUrl).toHaveBeenCalledWith('session-7')
   })

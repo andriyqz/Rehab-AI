@@ -42,6 +42,7 @@ vi.mock('../api/helpRequests', () => ({
 }))
 
 vi.mock('../api/sessions', () => ({
+  getSessionPoseTrack: vi.fn(async () => null),
   listPatientSessions: vi.fn(),
   getSessionVideoUrl: vi.fn(),
 }))
