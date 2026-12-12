@@ -1,22 +1,52 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ANDROID_APK_URL, MIN_ANDROID_VERSION, readAndroidVersion } from '../lib/androidApp'
 import { APP_VERSION, updateTo, useNewVersion } from '../lib/appVersion'
 import { useOffline } from '../lib/useOffline'
 import { useWorkInProgress } from '../lib/workInProgress'
-import { RefreshIcon, WifiOffIcon } from './Icons'
+import { DownloadIcon, RefreshIcon, WifiOffIcon } from './Icons'
 
 interface AppGateProps {
   children: ReactNode
   version?: string | null
+  minAndroidVersion?: number
 }
 
 /**
  * Lets people use only the current version, and only online. Neither screen interrupts a
  * recording or an analysis: they appear once it is finished.
  */
-export function AppGate({ children, version = APP_VERSION }: AppGateProps) {
+export function AppGate({
+  children,
+  version = APP_VERSION,
+  minAndroidVersion = MIN_ANDROID_VERSION,
+}: AppGateProps) {
   const newVersion = useNewVersion(version)
   const { offline, retry } = useOffline()
   const working = useWorkInProgress()
+  const [androidVersion] = useState(readAndroidVersion)
+
+  if (androidVersion !== null && androidVersion < minAndroidVersion && !offline) {
+    return (
+      <main className="app-gate">
+        <section className="error-card" aria-labelledby="install-title">
+          <span className="error-card__icon" aria-hidden="true">
+            <DownloadIcon />
+          </span>
+          <p className="eyebrow">AIRehab · оновлення</p>
+          <h1 id="install-title">Встановіть нову версію додатка</h1>
+          <p className="error-card__text">
+            Завантажте файл, відкрийте його та підтвердьте оновлення. Старий додаток не видаляйте.
+            Якщо вже оновили, закрийте додаток і відкрийте його знову.
+          </p>
+          <div className="error-card__actions">
+            <a className="button button--primary" href={ANDROID_APK_URL}>
+              Завантажити
+            </a>
+          </div>
+        </section>
+      </main>
+    )
+  }
 
   if (newVersion && !offline && !working) {
     return (

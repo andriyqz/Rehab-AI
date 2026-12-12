@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.airehab.app",
+      "sha256_cert_fingerprints": [
+        "75:2F:91:B7:87:AF:F9:51:11:01:84:90:67:D2:9F:92:CF:1B:7D:90:1B:EC:ED:CF:B7:65:F2:76:00:35:6A:2F"
+      ]
+    }
+  }
+]

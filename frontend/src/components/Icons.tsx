@@ -130,6 +130,14 @@ export function WifiOffIcon(props: IconProps) {
   )
 }
 
+export function DownloadIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M12 3v12M7 10l5 5 5-5M4 20h16" />
+    </IconBase>
+  )
+}
+
 export function LogoutIcon(props: IconProps) {
   return (
     <IconBase {...props}>

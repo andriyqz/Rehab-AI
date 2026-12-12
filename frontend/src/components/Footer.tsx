@@ -24,6 +24,7 @@ export function Footer() {
 
         <nav className="site-footer__nav" aria-label="Додаткова навігація">
           <Link to="/pricing">Тарифи</Link>
+          <Link to="/download">Додаток</Link>
           {!initialized ? null : authenticated ? (
             <Link to="/profile">Мій профіль</Link>
           ) : (

@@ -20,6 +20,9 @@ export function Header() {
           <Link to="/pricing" className="site-nav__link">
             Тарифи
           </Link>
+          <Link to="/download" className="site-nav__link">
+            Додаток
+          </Link>
         </nav>
 
         <div className="site-header__actions">
