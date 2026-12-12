@@ -79,7 +79,7 @@ export function PatientWorkspaceProvider({ children }: { children: ReactNode }) 
       assignments.update((current) =>
         current.map((assignment) =>
           assignment.id === assignmentId
-            ? { ...assignment, sessions: [...assignment.sessions, session] }
+            ? { ...assignment, sessions: [...assignment.sessions, session], done_today: true }
             : assignment,
         ),
       )

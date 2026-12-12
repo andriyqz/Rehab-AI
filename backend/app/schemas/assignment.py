@@ -32,6 +32,17 @@ class AssignmentRead(AssignmentCreate):
     id: UUID = Field(default_factory=uuid4)
     therapist_id: UUID | None = None
     status: str = Field(default=AssignmentStatus.ACTIVE.value, max_length=20)
+    # Set while the plan is paused because the therapist archived the patient.
+    paused_on: date | None = None
+
+
+class AssignmentListItem(AssignmentRead):
+    """An assignment in a list, readable without loading the exercise library (which leaves
+    out hidden exercises and other therapists' ones)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    exercise_name: str
 
 
 class PatientExerciseRead(BaseModel):

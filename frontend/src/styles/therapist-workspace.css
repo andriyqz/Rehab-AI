@@ -205,15 +205,36 @@ fieldset.therapist-form__field legend {
   font-size: 1rem;
 }
 
-.therapist-assignment {
-  flex-wrap: wrap;
-  justify-content: flex-start;
+.therapist-assignment__main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
 }
 
-.therapist-assignment svg {
-  margin-right: 5px;
+.therapist-assignment__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+
+.therapist-assignment__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.finished-assignments summary {
   color: var(--primary);
-  vertical-align: -0.15em;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.finished-assignments .patient-assignments {
+  margin-top: 12px;
 }
 
 .therapist-assignment strong {

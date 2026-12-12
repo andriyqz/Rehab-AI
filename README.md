@@ -24,10 +24,12 @@
 cp .env.example .env
 ```
 
-У Windows також можна виконати `copy .env.example .env`. Для демо нічого не треба завантажувати:
-за замовчуванням використовується тестове відео репозиторію (`DEMO_VIDEO_DIR=./backend/tests/data`,
-`DEMO_VIDEO_FILE=reference.mp4`). Щоб показати своє відео, покладіть MP4, MOV або WebM у будь-яку
-папку й вкажіть її та ім’я файла в цих двох змінних.
+У Windows також можна виконати `copy .env.example .env`.
+
+Відео в git не зберігаються. Щоб демо-вправа мала еталонне відео, до першого запуску покладіть
+MP4, MOV або WebM у `backend/tests/data/reference.mp4` або вкажіть свою папку й файл у
+`DEMO_VIDEO_DIR` і `DEMO_VIDEO_FILE`. Без файла стек теж запуститься, а відео можна завантажити
+пізніше в кабінеті демо-лікаря.
 
 Запустіть стек із кореня репозиторію.
 
@@ -43,6 +45,10 @@ docker compose up --build --wait
 | Redis | `localhost:6380` |
 | S3-сховище відео (RustFS) | `localhost:9000` |
 | Листи (Mailpit) | http://localhost:8025 |
+
+Якщо запуск зупинився з помилкою `ports are not available`, порт уже зайнятий іншою програмою.
+Найчастіше це `5433`: його займає друга версія PostgreSQL, встановлена на комп'ютері. Змініть у
+`.env` відповідний порт, наприклад `POSTGRES_PORT=5434`, і запустіть ще раз.
 
 Якщо база порожня, `SEED_DEMO_DATA=true` і `DEMO_VIDEO_FILE` заповнено, бекенд копіює
 локальний файл у S3 та створює лікаря, пацієнта, демо-вправу й призначення на сьогодні. Увійдіть на
@@ -367,7 +373,8 @@ access-токени недійсними.
 | Тести фронтенда | `npm test` | `frontend/` |
 | Типи, лінтер, формат, збірка | `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` | `frontend/` |
 | Тести фронтенда в Docker | `docker compose --profile test run --build --rm frontend-test` | корінь |
-| Тести backend | `pytest -q` (потрібен PostgreSQL) | `backend/` |
+| Тести backend у Docker | `docker compose --profile test run --build --rm backend-test` | корінь |
+| Тести backend без Docker | `pytest -q` (потрібен PostgreSQL) | `backend/` |
 | Міграції | `alembic upgrade head`, `alembic check` | `backend/` |
 
 Подробиці та налаштування: [`backend/README.md`](backend/README.md#тести-та-ci) і

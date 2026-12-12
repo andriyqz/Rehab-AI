@@ -11,6 +11,8 @@ const HistoryCharts = lazy(() => import('./HistoryCharts'))
 interface PatientHistorySectionProps {
   /** Omit to show the signed-in patient's own history. */
   patientId?: string
+  /** Describes the patient's plans: the statistics are loaded again when it changes. */
+  plans?: string
   title: string
   description: string
   emptyText: string
@@ -18,13 +20,16 @@ interface PatientHistorySectionProps {
 
 export function PatientHistorySection({
   patientId,
+  plans,
   title,
   description,
   emptyText,
 }: PatientHistorySectionProps) {
   const headingId = useId()
-  const { period, setPeriod, history, loading, error, notFound, refresh } =
-    usePatientHistory(patientId)
+  const { period, setPeriod, history, loading, error, notFound, refresh } = usePatientHistory(
+    patientId,
+    plans,
+  )
   const empty = notFound || (history !== null && history.kpis.total_sessions === 0)
 
   let body

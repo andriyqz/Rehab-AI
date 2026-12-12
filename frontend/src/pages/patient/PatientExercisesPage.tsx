@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { HelpRequest } from '../../api/helpRequests'
+import type { PatientAssignment } from '../../api/patient'
+import { AssignmentStatePill } from '../../components/AssignmentStatePill'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { HelpRequestList } from '../../components/HelpRequestList'
@@ -9,6 +11,7 @@ import { Loading } from '../../components/Loading'
 import { PageHeading } from '../../components/PageHeading'
 import { ReferenceVideo } from '../../components/ReferenceVideo'
 import { formatDay, formatWeekdays } from '../../lib/assignmentSchedule'
+import { assignmentState, isFinished } from '../../lib/assignmentState'
 import { useLocalToday } from '../../lib/useLocalToday'
 import { usePatientData } from '../../lib/usePatientWorkspace'
 import { useVideoPreview } from '../../lib/useVideoPreview'
@@ -23,10 +26,14 @@ export function PatientExercisesPage() {
   const videoPreview = useVideoPreview()
   const today = useLocalToday()
   const [assignmentView, setAssignmentView] = useState<'today' | 'all'>('today')
-  const activeAssignments = assignments.filter((assignment) => assignment.status === 'active')
-  const completedAssignments = assignments.filter((assignment) => assignment.status === 'completed')
-  // The server decides what is due today; when the day changes, ask it again.
-  const todayAssignments = activeAssignments.filter((assignment) => assignment.scheduled_today)
+  const activeAssignments = assignments.filter((item) => assignmentState(item) === 'active')
+  const pausedAssignments = assignments.filter((item) => assignmentState(item) === 'paused')
+  const finishedAssignments = assignments.filter((item) => isFinished(assignmentState(item)))
+  // The server decides what is due today; when the day changes, ask it again. What was done
+  // today stays here until the day ends, even when it was the last session of the plan.
+  const todayAssignments = assignments.filter(
+    (item) => item.scheduled_today || (item.status !== 'cancelled' && item.done_today),
+  )
   const { load: loadAssignments } = assignmentData
   const shownDay = useRef(today)
   useEffect(() => {
@@ -44,15 +51,7 @@ export function PatientExercisesPage() {
         <div className="exercise-card__content">
           <div className="exercise-card__title-row">
             <h2>{assignment.exercise.name}</h2>
-            <span
-              className={
-                assignment.status === 'active'
-                  ? 'status-pill status-pill--success status-pill--sm'
-                  : 'status-pill status-pill--danger status-pill--sm'
-              }
-            >
-              {assignment.status === 'active' ? 'Активне' : 'Завершене'}
-            </span>
+            <AssignmentStatePill state={assignmentState(assignment)} />
           </div>
           <p>{assignment.exercise.description ?? 'Опис вправи не додано.'}</p>
           {assignment.exercise.reference_video_key && (
@@ -75,24 +74,7 @@ export function PatientExercisesPage() {
             items={helpRequests.filter((item) => item.assignment_id === assignment.id)}
           />
         </div>
-        {assignment.status === 'active' &&
-          (assignment.scheduled_today && !assignment.done_today ? (
-            <Link
-              to={`/patient/exercises/${assignment.id}/execute`}
-              className="button button--primary exercise-card__action"
-            >
-              Виконати вправу <ArrowRightIcon aria-hidden="true" />
-            </Link>
-          ) : (
-            <p className="exercise-card__availability">
-              {assignment.done_today
-                ? 'Сьогодні виконано'
-                : assignment.next_session_on
-                  ? `Наступне заняття: ${formatDay(assignment.next_session_on)}`
-                  : 'Занять більше немає'}
-              {!assignment.done_today && <small>Виконати можна лише в день заняття.</small>}
-            </p>
-          ))}
+        <AssignmentAction assignment={assignment} />
       </article>
     ))
 
@@ -146,7 +128,11 @@ export function PatientExercisesPage() {
             ) : (
               <EmptyState
                 title="На сьогодні вправ немає"
-                message="Перевірте розклад або відкрийте всі призначення."
+                message={
+                  pausedAssignments.length > 0 && activeAssignments.length === 0
+                    ? 'Лікар призупинив ваш план. Він збережений у вкладці «Усі призначення».'
+                    : 'Перевірте розклад або відкрийте всі призначення.'
+                }
                 icon={<ClockIcon />}
               />
             )
@@ -163,15 +149,26 @@ export function PatientExercisesPage() {
                   <div className="exercise-list">{renderAssignments(activeAssignments)}</div>
                 </section>
               )}
-              {completedAssignments.length > 0 && (
+              {pausedAssignments.length > 0 && (
+                <section>
+                  <div className="card__header">
+                    <div>
+                      <h2>Призупинені</h2>
+                      <p>План продовжиться, коли лікар поновить роботу з вами.</p>
+                    </div>
+                  </div>
+                  <div className="exercise-list">{renderAssignments(pausedAssignments)}</div>
+                </section>
+              )}
+              {finishedAssignments.length > 0 && (
                 <section>
                   <div className="card__header">
                     <div>
                       <h2>Завершені</h2>
-                      <p>{completedAssignments.length} завершених призначень</p>
+                      <p>{finishedAssignments.length} завершених призначень</p>
                     </div>
                   </div>
-                  <div className="exercise-list">{renderAssignments(completedAssignments)}</div>
+                  <div className="exercise-list">{renderAssignments(finishedAssignments)}</div>
                 </section>
               )}
             </div>
@@ -189,6 +186,33 @@ export function PatientExercisesPage() {
         </EmptyState>
       )}
     </div>
+  )
+}
+
+/** The button that starts today's session, or why there is nothing to start. */
+function AssignmentAction({ assignment }: { assignment: PatientAssignment }) {
+  const state = assignmentState(assignment)
+  if (state === 'active' && assignment.scheduled_today && !assignment.done_today) {
+    return (
+      <Link
+        to={`/patient/exercises/${assignment.id}/execute`}
+        className="button button--primary exercise-card__action"
+      >
+        Виконати вправу <ArrowRightIcon aria-hidden="true" />
+      </Link>
+    )
+  }
+  if (assignment.done_today) {
+    return <p className="exercise-card__availability">Сьогодні виконано</p>
+  }
+  if (state !== 'active') return null
+  return (
+    <p className="exercise-card__availability">
+      {assignment.next_session_on
+        ? `Наступне заняття: ${formatDay(assignment.next_session_on)}`
+        : 'Занять більше немає'}
+      <small>Виконати можна лише в день заняття.</small>
+    </p>
   )
 }
 

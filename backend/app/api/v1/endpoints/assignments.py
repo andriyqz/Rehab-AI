@@ -9,6 +9,7 @@ from app.db.dependencies import get_db
 from app.models.user import User
 from app.schemas.assignment import (
     AssignmentCreate,
+    AssignmentListItem,
     AssignmentRead,
     AssignmentUpdate,
     PatientAssignmentRead,
@@ -26,12 +27,12 @@ def list_patient_assignments(
     return assignment.list_patient_assignments(db, user)
 
 
-@router.get("/", response_model=list[AssignmentRead])
+@router.get("/", response_model=list[AssignmentListItem])
 def list_assignments(
     patient_id: UUID | None = None,
     user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
-) -> list[AssignmentRead]:
+) -> list[AssignmentListItem]:
     return assignment.list_assignments(db, user, patient_id)
 
 

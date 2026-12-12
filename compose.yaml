@@ -54,7 +54,12 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
-    environment: *backend-environment
+    environment:
+      <<: *backend-environment
+      # Uvicorn takes the visitor's address from X-Forwarded-For only when the request comes
+      # from these networks: Docker's own, where the HTTPS proxy (Caddy) lives. Without it
+      # every visitor has the proxy's address and shares one set of per-address limits.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
     ports:
       - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${BACKEND_PORT:?Set BACKEND_PORT in .env}:8000"
     depends_on:
@@ -105,6 +110,23 @@ services:
     build:
       context: ./frontend
       target: test
+
+  backend-test:
+    # Tests of the code on disk. They use their own database, <POSTGRES_DB>_test.
+    profiles: ["test"]
+    build:
+      context: ./backend
+      target: test
+    working_dir: /repo/backend
+    environment:
+      ENVIRONMENT: test
+      SECRET_KEY: test-secret-key-for-pytest-0123456789abcdef
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    volumes:
+      - .:/repo:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
   s3:
     # Local-only S3 replacement. On AWS use the real bucket and do not enable this profile.

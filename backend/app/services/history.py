@@ -1,10 +1,11 @@
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from statistics import mean
 from uuid import UUID
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.timezones import APP_TIMEZONE, app_today, day_bounds
 from app.models.assignment import Assignment
 from app.models.session import TrainingSession
 from app.models.user import User
@@ -29,7 +30,7 @@ def _week_start(day: date) -> date:
 
 
 def _start_of_day(day: date) -> datetime:
-    return datetime.combine(day, time.min, tzinfo=UTC)
+    return day_bounds(day)[0]
 
 
 def _round(value: float | None) -> float | None:
@@ -48,7 +49,7 @@ def _period_start(
     else:
         candidates = [item.starts_on for item in assignments]
         if first_session_at is not None:
-            candidates.append(first_session_at.astimezone(UTC).date())
+            candidates.append(first_session_at.astimezone(APP_TIMEZONE).date())
         start = min(candidates, default=today)
     # Whole weeks keep the weekly plan comparable with completed sessions.
     return _week_start(min(start, today))
@@ -70,7 +71,7 @@ def _adherence_weeks(
 ) -> list[AdherenceWeek]:
     completed: dict[date, int] = {}
     for item in sessions:
-        week = _week_start(item.completed_at.astimezone(UTC).date())
+        week = _week_start(item.completed_at.astimezone(APP_TIMEZONE).date())
         completed[week] = completed.get(week, 0) + 1
 
     weeks = []
@@ -126,7 +127,7 @@ def build_patient_history(
     period: HistoryPeriod,
     today: date | None = None,
 ) -> PatientHistoryRead:
-    today = today or datetime.now(UTC).date()
+    today = today or app_today()
     assignments = (
         db.query(Assignment)
         .options(joinedload(Assignment.exercise))

@@ -5,6 +5,7 @@ import { ActivityIcon, ArrowRightIcon, CheckIcon, UserIcon } from '../../compone
 import { Loading } from '../../components/Loading'
 import { PatientMessagesCard } from '../../components/PatientMessagesCard'
 import { PageHeading } from '../../components/PageHeading'
+import { assignmentState } from '../../lib/assignmentState'
 import { getDisplayName } from '../../lib/profile'
 import { usePatientData } from '../../lib/usePatientWorkspace'
 import { WorkspaceError } from './WorkspaceError'
@@ -22,7 +23,10 @@ export function PatientDashboardPage() {
     (total, assignment) => total + assignment.sessions.length,
     0,
   )
-  const activeAssignments = assignments.filter((assignment) => assignment.status === 'active')
+  const activeAssignments = assignments.filter((item) => assignmentState(item) === 'active')
+  const pausedAssignments = assignments.filter((item) => assignmentState(item) === 'paused')
+
+  const onHold = pausedAssignments.length > 0 && activeAssignments.length === 0
 
   return (
     <div className="workspace-page">
@@ -46,16 +50,20 @@ export function PatientDashboardPage() {
                 <h2 id="welcome-title">
                   {pendingInvitation
                     ? 'Вам надійшло запрошення'
-                    : acceptedInvitations.length
-                      ? 'Ваш план відновлення'
-                      : 'Очікуйте запрошення від лікаря'}
+                    : onHold
+                      ? 'Ваш план призупинено'
+                      : acceptedInvitations.length || activeAssignments.length
+                        ? 'Ваш план відновлення'
+                        : 'Очікуйте запрошення від лікаря'}
                 </h2>
                 <p>
                   {pendingInvitation
                     ? `${pendingInvitation.therapist_email} надіслав запрошення до співпраці. Перегляньте його та прийміть або відхиліть.`
-                    : acceptedInvitations.length
-                      ? 'Перегляньте призначення та зафіксуйте кожне виконане заняття.'
-                      : 'Коли лікар надішле запрошення, воно з’явиться у цьому кабінеті.'}
+                    : onHold
+                      ? 'Результати збережено. План продовжиться, коли лікар поновить роботу з вами.'
+                      : acceptedInvitations.length || activeAssignments.length
+                        ? 'Перегляньте призначення та зафіксуйте кожне виконане заняття.'
+                        : 'Коли лікар надішле запрошення, воно з’явиться у цьому кабінеті.'}
                 </p>
                 <Link
                   className="button button--primary"
@@ -99,7 +107,10 @@ export function PatientDashboardPage() {
                 </span>
                 <p className="eyebrow">Призначення</p>
                 <h2 id="exercise-summary-title">{completedSessions} виконаних сесій</h2>
-                <p>{activeAssignments.length} активних призначень</p>
+                <p>
+                  {activeAssignments.length} активних призначень
+                  {pausedAssignments.length > 0 && ` · ${pausedAssignments.length} призупинено`}
+                </p>
                 <Link to="/patient/exercises" className="text-link">
                   Відкрити призначення
                 </Link>

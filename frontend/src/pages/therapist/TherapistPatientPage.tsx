@@ -14,6 +14,8 @@ import {
   type Exercise,
   type Patient,
 } from '../../api/therapist'
+import { useAuth } from '../../auth/useAuth'
+import { AssignmentStatePill } from '../../components/AssignmentStatePill'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { ArrowRightIcon, CalendarIcon, PencilIcon, TrashIcon } from '../../components/Icons'
@@ -22,13 +24,21 @@ import { PatientHistorySection } from '../../components/history/PatientHistorySe
 import { PageHeading } from '../../components/PageHeading'
 import { PatientQuestionsCard } from '../../components/PatientQuestionsCard'
 import { PatientSessionsCard } from '../../components/PatientSessionsCard'
-import { formatWeekdays, nextSessionDate, WEEKDAYS, weekdayOf } from '../../lib/assignmentSchedule'
+import {
+  formatDay,
+  formatWeekdays,
+  nextSessionDate,
+  WEEKDAYS,
+  weekdayOf,
+} from '../../lib/assignmentSchedule'
+import { assignmentState, isFinished } from '../../lib/assignmentState'
 import { getErrorMessage } from '../../lib/errorMessage'
 import { useLocalToday } from '../../lib/useLocalToday'
 import type { TherapistWorkspaceResources } from './TherapistWorkspaceLayout'
 
 export function TherapistPatientPage() {
   const { patientId } = useParams()
+  const { user } = useAuth()
   const today = useLocalToday()
   const workspace = useOutletContext<TherapistWorkspaceResources | undefined>()
   const [patient, setPatient] = useState<Patient | null>(null)
@@ -86,6 +96,16 @@ export function TherapistPatientPage() {
     () => new Map(exercises.map((item) => [item.id, item.name])),
     [exercises],
   )
+  const nameOf = (item: Assignment) =>
+    item.exercise_name ?? exerciseNames.get(item.exercise_id) ?? 'Вправа'
+  const currentAssignments = assignments.filter((item) => !isFinished(assignmentState(item)))
+  const finishedAssignments = assignments.filter((item) => isFinished(assignmentState(item)))
+
+  const plansKey = assignments
+    .map((item) =>
+      [item.id, item.status, item.paused_on, item.duration_weeks, item.weekdays].join('/'),
+    )
+    .join(' ')
 
   // Until the doctor picks a date, the plan starts on the first day of the schedule.
   const start = startDate ?? nextSessionDate(today, form.weekdays)
@@ -136,7 +156,7 @@ export function TherapistPatientPage() {
           repetitions: form.repetitions,
         })
         setAssignments((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
+          current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
         )
         resetForm()
         setNotice('Призначення змінено.')
@@ -162,8 +182,7 @@ export function TherapistPatientPage() {
   }
 
   const handleCancel = async (assignment: Assignment) => {
-    if (!window.confirm(`Відмінити призначення «${exerciseNames.get(assignment.exercise_id)}»?`))
-      return
+    if (!window.confirm(`Скасувати призначення «${nameOf(assignment)}»?`)) return
     setBusy(true)
     setError(null)
     try {
@@ -174,7 +193,7 @@ export function TherapistPatientPage() {
           item.id === assignment.id ? { ...item, status: 'cancelled' } : item,
         ),
       )
-      setNotice('Призначення відмінено.')
+      setNotice('Призначення скасовано.')
     } catch (reason: unknown) {
       setError(getErrorMessage(reason, 'Не вдалося скасувати призначення.'))
     } finally {
@@ -182,11 +201,20 @@ export function TherapistPatientPage() {
     }
   }
 
+  // The server pauses and continues plans, so ask it for their new state.
+  const reloadAssignments = async (id: string) => {
+    try {
+      setAssignments(await listAssignments(id))
+    } catch {
+      setError('Не вдалося оновити список призначень. Оновіть сторінку.')
+    }
+  }
+
   const handleArchive = async () => {
     if (!patient) return
     if (
       !window.confirm(
-        'Архівувати пацієнта? Усі ваші активні призначення для нього буде скасовано. Історію можна буде переглядати, а пацієнта — відновити.',
+        'Архівувати пацієнта? Ваші активні призначення призупиняться: пацієнт бачитиме їх, але не зможе виконувати. Коли ви відновите пацієнта, вони продовжаться.',
       )
     )
       return
@@ -195,12 +223,11 @@ export function TherapistPatientPage() {
     setNotice(null)
     try {
       await archivePatient(patient.id)
+      resetForm()
       setPatient({ ...patient, archived_at: new Date().toISOString() })
-      setAssignments((current) =>
-        current.map((item) => (item.status === 'active' ? { ...item, status: 'cancelled' } : item)),
-      )
       workspace?.plan.invalidate()
-      setNotice('Пацієнта архівовано. Активні призначення скасовано.')
+      setNotice('Пацієнта архівовано. Ваші активні призначення призупинено.')
+      await reloadAssignments(patient.id)
     } catch (reason: unknown) {
       setError(getErrorMessage(reason, 'Не вдалося архівувати пацієнта.'))
     } finally {
@@ -217,12 +244,62 @@ export function TherapistPatientPage() {
       await restorePatient(patient.id)
       setPatient({ ...patient, archived_at: null })
       workspace?.plan.invalidate()
-      setNotice('Пацієнта повернено до активного списку.')
+      setNotice('Пацієнта повернено до активного списку. Призупинені призначення продовжено.')
+      await reloadAssignments(patient.id)
     } catch (reason: unknown) {
       setError(getErrorMessage(reason, 'Не вдалося відновити пацієнта.'))
     } finally {
       setBusy(false)
     }
+  }
+
+  const renderAssignment = (item: Assignment) => {
+    const state = assignmentState(item)
+    const own = item.therapist_id === user?.id
+    const name = nameOf(item)
+    return (
+      <div className="therapist-assignment" key={item.id}>
+        <div className="therapist-assignment__main">
+          <div className="therapist-assignment__title">
+            <strong>{name}</strong>
+            <AssignmentStatePill state={state} />
+          </div>
+          <span>
+            {item.repetitions} повторень · {formatWeekdays(item.weekdays)}
+          </span>
+          <small>
+            Початок: {formatDay(item.starts_on)} · {item.duration_weeks} тиж.
+          </small>
+          {!own && <small>Призначив інший лікар.</small>}
+        </div>
+        {own && !isFinished(state) && (
+          <div className="therapist-assignment__actions">
+            {state === 'active' && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Змінити ${name}`}
+                title="Змінити"
+                onClick={() => startEditing(item)}
+                disabled={busy}
+              >
+                <PencilIcon />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button icon-button--danger"
+              aria-label={`Скасувати ${name}`}
+              title="Скасувати"
+              onClick={() => void handleCancel(item)}
+              disabled={busy}
+            >
+              <TrashIcon />
+            </button>
+          </div>
+        )}
+      </div>
+    )
   }
 
   const backLink = (
@@ -411,47 +488,26 @@ export function TherapistPatientPage() {
             <div className="card__header">
               <div>
                 <h2>Поточні призначення</h2>
-                <p>{assignments.length} активних планів</p>
+                <p>
+                  {patient.archived_at
+                    ? 'Призупинені, поки пацієнт в архіві.'
+                    : 'Плани, які пацієнт виконує зараз.'}
+                </p>
               </div>
             </div>
             <div className="patient-assignments">
-              {assignments.map((item) => (
-                <div className="therapist-assignment" key={item.id}>
-                  <strong>{exerciseNames.get(item.exercise_id) || 'Вправа'}</strong>
-                  <span>
-                    {item.repetitions} повторень · {formatWeekdays(item.weekdays)}
-                  </span>
-                  <small>
-                    {item.starts_on} · {item.duration_weeks} тиж.
-                  </small>
-                  <span>· стан: {item.status}</span>
-                  {item.status === 'active' && (
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`Змінити ${exerciseNames.get(item.exercise_id)}`}
-                      title="Змінити"
-                      onClick={() => startEditing(item)}
-                      disabled={busy}
-                    >
-                      <PencilIcon />
-                    </button>
-                  )}
-                  {item.status === 'active' && (
-                    <button
-                      type="button"
-                      className="icon-button icon-button--danger"
-                      aria-label={`Відмінити ${exerciseNames.get(item.exercise_id)}`}
-                      title="Відмінити"
-                      onClick={() => void handleCancel(item)}
-                      disabled={busy}
-                    >
-                      <TrashIcon />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {assignments.length === 0 && <EmptyState message="Призначень поки немає." />}
+              {currentAssignments.map(renderAssignment)}
+              {currentAssignments.length === 0 && (
+                <EmptyState message="Активних призначень немає." />
+              )}
+              {finishedAssignments.length > 0 && (
+                <details className="finished-assignments">
+                  <summary>Завершені призначення ({finishedAssignments.length})</summary>
+                  <div className="patient-assignments">
+                    {finishedAssignments.map(renderAssignment)}
+                  </div>
+                </details>
+              )}
             </div>
           </section>
           <PatientQuestionsCard patientId={patient.id} />
@@ -459,6 +515,7 @@ export function TherapistPatientPage() {
       </div>
       <PatientHistorySection
         patientId={patient.id}
+        plans={plansKey}
         title="Історія виконання"
         description="Біль, регулярність занять та оцінка техніки пацієнта."
         emptyText="Пацієнт ще не завершив жодної сесії за цей період."
@@ -467,7 +524,7 @@ export function TherapistPatientPage() {
         patientId={patient.id}
         exerciseNameFor={(assignmentId) => {
           const item = assignments.find((assignment) => assignment.id === assignmentId)
-          return (item && exerciseNames.get(item.exercise_id)) || 'Вправа'
+          return item ? nameOf(item) : 'Вправа'
         }}
       />
     </div>

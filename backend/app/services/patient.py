@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.roles import Role
 from app.core.statuses import AssignmentStatus
+from app.core.timezones import app_today
 from app.models.assignment import Assignment
 from app.models.patient import Patient
 from app.models.patient_therapist import patient_therapist_table
@@ -21,6 +22,7 @@ from app.services.patient_access import (
     treated_by,
 )
 from app.services.plan import require_free_slot
+from app.services.schedule import resume
 
 
 def _to_read(patient: Patient, archived_at: datetime | None = None) -> PatientRead:
@@ -146,7 +148,7 @@ def _link(patient_id: UUID, therapist_id: UUID):
 
 
 def archive_patient(db: Session, patient_id: UUID, user: User) -> None:
-    """Move the patient off this therapist's active list and cancel their active assignments.
+    """Move the patient off this therapist's active list and pause their active assignments.
 
     Only this therapist's link and assignments change; other therapists are unaffected.
     """
@@ -162,14 +164,15 @@ def archive_patient(db: Session, patient_id: UUID, user: User) -> None:
             Assignment.patient_id == patient_id,
             Assignment.therapist_id == user.id,
             Assignment.status == AssignmentStatus.ACTIVE.value,
+            Assignment.paused_on.is_(None),
         )
-        .values(status=AssignmentStatus.CANCELLED.value)
+        .values(paused_on=app_today())
     )
     db.commit()
 
 
 def restore_patient(db: Session, patient_id: UUID, user: User) -> None:
-    """Return an archived patient to this therapist's active list."""
+    """Return an archived patient to this therapist's active list; their plans go on."""
     get_patient_for_therapist(patient_id, user, db)
     if archived_at_for(db, patient_id, user.id) is None:
         return
@@ -179,4 +182,12 @@ def restore_patient(db: Session, patient_id: UUID, user: User) -> None:
         .where(_link(patient_id, user.id))
         .values(archived_at=None)
     )
+    paused = db.query(Assignment).filter(
+        Assignment.patient_id == patient_id,
+        Assignment.therapist_id == user.id,
+        Assignment.status == AssignmentStatus.ACTIVE.value,
+        Assignment.paused_on.is_not(None),
+    )
+    for assignment in paused:
+        resume(assignment, app_today())
     db.commit()

@@ -233,7 +233,7 @@ def test_assignment_read_schema_matches_model_columns():
     assert set(AssignmentRead.model_fields) <= columns
 
 
-def test_cancelled_assignment_is_hidden_from_the_patient_but_not_the_therapist(
+def test_a_cancelled_assignment_stays_readable_for_the_patient_and_the_therapist(
     api, login, therapist, patient_user, seed_patient, seed_assignment
 ):
     patient = seed_patient(patient_user, therapist)
@@ -242,8 +242,10 @@ def test_cancelled_assignment_is_hidden_from_the_patient_but_not_the_therapist(
     assert api.post(f"/api/v1/assignments/{assignment.id}/cancel").status_code == 204
 
     login(patient_user)
-    assert api.get("/api/v1/assignments/mine").json() == []
-    assert api.get("/api/v1/assignments/").json() == []
+    [mine] = api.get("/api/v1/assignments/mine").json()
+    assert (mine["id"], mine["status"]) == (str(assignment.id), "cancelled")
+    assert (mine["scheduled_today"], mine["next_session_on"]) == (False, None)
+    assert api.post(f"/api/v1/sessions/assignments/{assignment.id}", json={}).status_code == 409
 
     login(therapist)
     listed = api.get(f"/api/v1/assignments/?patient_id={patient.id}").json()

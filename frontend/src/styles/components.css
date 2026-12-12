@@ -482,6 +482,11 @@
   background: var(--success-soft);
 }
 
+.status-pill--neutral {
+  color: var(--text-soft);
+  background: var(--bg-strong);
+}
+
 .status-pill--danger {
   color: var(--danger);
   background: var(--danger-soft);

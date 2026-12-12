@@ -14,6 +14,7 @@ from app.models.session import TrainingSession
 from app.models.user import User
 from app.schemas.assignment import (
     AssignmentCreate,
+    AssignmentListItem,
     AssignmentRead,
     AssignmentUpdate,
     PatientAssignmentRead,
@@ -28,6 +29,7 @@ from app.services.patient_access import (
 )
 from app.services.schedule import (
     assignments_done_on,
+    is_paused,
     is_session_day,
     last_day,
     next_session_day,
@@ -47,9 +49,9 @@ def complete_finished_assignments(db: Session, assignments: list[Assignment]) ->
             )
             .scalar()
         )
-        if item.status == AssignmentStatus.ACTIVE.value and (
-            last_day(item) < today or completed_sessions >= planned_session_count(item)
-        ):
+        # A paused plan has sessions ahead of it: only its end date can finish it.
+        all_done = not is_paused(item) and completed_sessions >= planned_session_count(item)
+        if item.status == AssignmentStatus.ACTIVE.value and (last_day(item) < today or all_done):
             item.status = AssignmentStatus.COMPLETED.value
             changed = True
     if changed:
@@ -65,10 +67,8 @@ def list_patient_assignments(db: Session, user: User) -> list[PatientAssignmentR
             joinedload(Assignment.exercise_version),
             selectinload(Assignment.sessions),
         )
-        .filter(
-            Assignment.patient_id == patient.id,
-            Assignment.status != AssignmentStatus.CANCELLED.value,
-        )
+        # Cancelled plans stay readable: their results and the therapist's answers are there.
+        .filter(Assignment.patient_id == patient.id)
         .order_by(Assignment.starts_on.desc())
         .all()
     )
@@ -101,29 +101,21 @@ def list_assignments(
     db: Session,
     user: User,
     patient_id: UUID | None,
-) -> list[AssignmentRead]:
+) -> list[AssignmentListItem]:
+    query = db.query(Assignment).options(joinedload(Assignment.exercise))
     if patient_id is not None:
         get_patient_for_user(patient_id, user, db)
-        assignments = db.query(Assignment).filter(Assignment.patient_id == patient_id).all()
+        assignments = query.filter(Assignment.patient_id == patient_id).all()
     elif user.role == Role.THERAPIST.value:
         assignments = (
-            db.query(Assignment)
-            .join(Assignment.patient)
+            query.join(Assignment.patient)
             .filter(treated_by(user.id))
             .all()
         )
     else:
-        assignments = (
-            db.query(Assignment)
-            .join(Assignment.patient)
-            .filter(
-                Patient.user_id == user.id,
-                Assignment.status != AssignmentStatus.CANCELLED.value,
-            )
-            .all()
-        )
+        assignments = query.join(Assignment.patient).filter(Patient.user_id == user.id).all()
     complete_finished_assignments(db, assignments)
-    return [AssignmentRead.model_validate(item, from_attributes=True) for item in assignments]
+    return [AssignmentListItem.model_validate(item) for item in assignments]
 
 
 def _check_start_date(payload: AssignmentCreate) -> None:
@@ -186,6 +178,7 @@ def cancel_assignment(db: Session, assignment_id: UUID, user: User) -> None:
         raise HTTPException(status_code=403, detail="You can cancel only active assignments")
 
     assignment.status = AssignmentStatus.CANCELLED.value
+    assignment.cancelled_on = app_today()
 
     db.commit()
 
@@ -201,6 +194,7 @@ def update_assignment(
         raise HTTPException(status_code=403, detail="You can edit only your assignments")
     if assignment.status != AssignmentStatus.ACTIVE.value:
         raise HTTPException(status_code=409, detail="Only active assignments can be edited")
+    require_not_archived(db, assignment.patient_id, user)
 
     for field, value in payload.model_dump(exclude_none=True).items():
         setattr(assignment, field, value)

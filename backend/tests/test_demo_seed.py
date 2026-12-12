@@ -5,7 +5,7 @@ from pydantic import SecretStr
 
 from app.core.config import settings
 from app.db import seed_demo
-from app.models import User
+from app.models import Assignment, User
 from app.services import storage
 
 DEMO_PASSWORD = "Example-demo-session!"
@@ -92,11 +92,21 @@ def test_unset_video_file_skips_demo(monkeypatch, db_session, demo_upload):
     assert db_session.query(User).count() == 0
 
 
-def test_configured_file_must_exist(monkeypatch, db_session, demo_upload):
+def test_a_fresh_clone_without_the_video_still_gets_the_demo(
+    monkeypatch, capsys, db_session, demo_upload
+):
     monkeypatch.setattr(settings, "demo_video_file", "missing.mp4")
-    with pytest.raises(ValueError, match="existing file in backend/demo"):
-        seed_demo.main()
+    seed_demo.main()
     demo_upload.assert_not_called()
+    assert "no file 'missing.mp4'" in capsys.readouterr().out
+    assert db_session.query(User).count() == 2
+    assert db_session.query(Assignment).one().exercise.reference_video_key is None
+
+
+def test_the_video_must_be_inside_its_folder(monkeypatch, db_session, demo_upload):
+    monkeypatch.setattr(settings, "demo_video_file", "../secret.mp4")
+    with pytest.raises(ValueError, match="inside DEMO_VIDEO_DIR"):
+        seed_demo.main()
     assert db_session.query(User).count() == 0
 
 

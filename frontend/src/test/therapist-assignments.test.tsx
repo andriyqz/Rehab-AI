@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,6 +21,9 @@ import { listPatientSessions } from '../api/sessions'
 import type { Page } from '../api/pagination'
 import { TherapistPatientPage } from '../pages/therapist/TherapistPatientPage'
 import { getLocalDate, nextSessionDate, weekdayOf } from '../lib/assignmentSchedule'
+
+// The signed-in doctor is the one who assigned the plans below.
+vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ user: { id: 'therapist-1' } }) }))
 
 vi.mock('../api/therapist', () => ({
   getPatient: vi.fn(),
@@ -85,6 +88,9 @@ const assignment: Assignment = {
   repetitions: 12,
   starts_on: '2026-01-01',
   status: 'active',
+  therapist_id: 'therapist-1',
+  paused_on: null,
+  exercise_name: 'Присідання',
 }
 
 const emptyHistory: PatientHistory = {
@@ -202,6 +208,39 @@ describe('Editing an assignment', () => {
     await screen.findAllByText(/Присідання/)
 
     expect(screen.getAllByRole('button', { name: 'Змінити Присідання' })).toHaveLength(1)
+  })
+
+  it('lists current plans first and keeps finished ones folded, all in Ukrainian', async () => {
+    vi.mocked(listAssignments).mockResolvedValue([
+      assignment,
+      { ...assignment, id: 'assignment-2', status: 'completed' },
+      { ...assignment, id: 'assignment-3', status: 'cancelled' },
+    ])
+    renderPage()
+
+    const finished = (await screen.findByText('Завершені призначення (2)')).closest('details')!
+    expect(finished).not.toHaveAttribute('open')
+    expect(within(finished).getByText('Завершене')).toBeInTheDocument()
+    expect(within(finished).getByText('Скасоване')).toBeInTheDocument()
+    expect(within(finished).queryByRole('button')).toBeNull()
+    expect(screen.getByText('Активне')).toBeInTheDocument()
+    expect(screen.queryByText(/active|completed|cancelled/)).toBeNull()
+  })
+
+  it('shows another doctor’s plan without buttons that the server would refuse', async () => {
+    vi.mocked(listAssignments).mockResolvedValue([
+      {
+        ...assignment,
+        exercise_id: 'not-in-my-library',
+        exercise_name: 'Міст',
+        therapist_id: 'therapist-2',
+      },
+    ])
+    renderPage()
+
+    expect(await screen.findByText('Міст')).toBeInTheDocument()
+    expect(screen.getByText('Призначив інший лікар.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /(Змінити|Скасувати) Міст/ })).toBeNull()
   })
 
   it('still creates a new assignment when nothing is being edited', async () => {

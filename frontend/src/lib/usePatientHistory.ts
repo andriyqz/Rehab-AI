@@ -8,8 +8,11 @@ import {
   type PatientHistory,
 } from '../api/history'
 
-/** Loads the signed-in patient's history, or the given patient's when `patientId` is set. */
-export function usePatientHistory(patientId?: string) {
+/**
+ * Loads the signed-in patient's history, or the given patient's when `patientId` is set.
+ * It is loaded again whenever `plans` (a description of the patient's plans) changes.
+ */
+export function usePatientHistory(patientId?: string, plans = '') {
   const [period, setPeriod] = useState<HistoryPeriod>('30d')
   const [reloadKey, setReloadKey] = useState(0)
   const [history, setHistory] = useState<PatientHistory | null>(null)
@@ -18,7 +21,7 @@ export function usePatientHistory(patientId?: string) {
     error: string | null
     notFound: boolean
   } | null>(null)
-  const requestKey = `${patientId ?? 'me'}:${period}:${reloadKey}`
+  const requestKey = `${patientId ?? 'me'}:${period}:${plans}:${reloadKey}`
 
   useEffect(() => {
     const controller = new AbortController()

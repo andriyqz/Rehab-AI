@@ -8,6 +8,11 @@ services:
       - "${HOST_BIND_ADDRESS:?Set HOST_BIND_ADDRESS in .env}:${REDIS_PORT:?Set REDIS_PORT in .env}:6379"
 
   backend:
+    # The demo video is uploaded on the first start, so the bucket has to exist by then.
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+        required: false
     environment:
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:?Set SEED_DEMO_DATA in .env}
       DEMO_DOCTOR_EMAIL: ${DEMO_DOCTOR_EMAIL-}
