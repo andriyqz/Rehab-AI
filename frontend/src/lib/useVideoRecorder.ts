@@ -199,6 +199,9 @@ export function useVideoRecorder() {
             facingMode: { ideal: nextFacing },
             width: { ideal: 1280 },
             height: { ideal: 720 },
+            // The camera's own picture. Otherwise Chrome cuts an upright one down to this shape,
+            // and the patient's feet are gone.
+            ...({ resizeMode: { ideal: 'none' } } as MediaTrackConstraints),
           },
         })
       } catch (reason: unknown) {

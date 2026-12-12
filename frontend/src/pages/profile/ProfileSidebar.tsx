@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import type { UserProfile } from '../../api/auth'
-import { LogoutIcon, ShieldCheckIcon } from '../../components/Icons'
+import { LogoutIcon, ShieldCheckIcon, TagIcon } from '../../components/Icons'
 import { RoleBadge } from '../../components/RoleBadge'
 import { getInitials, getRoleDescription } from '../../lib/profile'
 
@@ -51,6 +52,14 @@ export function ProfileSidebar({
         </span>
         <h2 id="session-title">Захищена сесія</h2>
         <p>Сесія завершиться, коли ви вийдете, або через 14 днів без активності.</p>
+
+        {/* On a wide screen this link is in the sidebar. */}
+        {profile.role === 'therapist' && (
+          <Link to="/pricing" className="button button--ghost button--block session-card__pricing">
+            <TagIcon aria-hidden="true" />
+            Тарифи
+          </Link>
+        )}
 
         {logoutError && <p className="form-error">{logoutError}</p>}
 

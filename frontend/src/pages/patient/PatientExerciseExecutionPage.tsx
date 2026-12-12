@@ -13,6 +13,8 @@ import { assignmentState } from '../../lib/assignmentState'
 import { usePatientData, usePatientWorkspace } from '../../lib/usePatientWorkspace'
 import { useVideoAnalysis } from '../../lib/useVideoAnalysis'
 import { useVideoRecorder } from '../../lib/useVideoRecorder'
+import { useWakeLock } from '../../lib/useWakeLock'
+import { useKeepWork } from '../../lib/workInProgress'
 import { AskForHelpForm } from './AskForHelpForm'
 import { VideoRecorder } from './VideoRecorder'
 import { WorkspaceError } from './WorkspaceError'
@@ -40,6 +42,10 @@ export function PatientExerciseExecutionPage() {
   const analysing = analysis.phase === 'uploading' || analysis.phase === 'analyzing'
   // The countdown counts too: the patient is already stepping back to record.
   const recording = recorder.status === 'recording' || recorder.status === 'countdown'
+  // A camera that did not start has nothing to lose; a chosen but unsent file does.
+  const cameraInUse = !['idle', 'denied', 'error'].includes(recorder.status)
+  useKeepWork(cameraInUse || uploadedFile !== null || analysis.phase !== 'idle')
+  useWakeLock(recorder.status === 'ready' || recording || analysing)
   const videoFile = source === 'record' ? recorder.file : uploadedFile
   const painValue = painScore === '' ? null : Number(painScore)
   const saved = analysis.result?.status === 'done' ? analysis.result : null

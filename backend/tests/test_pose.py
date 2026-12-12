@@ -1,4 +1,7 @@
+import subprocess
+
 import cv2
+import imageio_ffmpeg
 import numpy as np
 
 from app.services.comparison.pose import extract_pose
@@ -28,3 +31,19 @@ def test_missing_file_raises(tmp_path):
 
     with pytest.raises(ValueError):
         extract_pose(str(tmp_path / "nope.mp4"))
+
+
+def test_a_phone_video_stored_sideways_is_analysed_upright(tmp_path):
+    stored, phone = str(tmp_path / "stored.mp4"), str(tmp_path / "phone.mp4")
+    _write_black_video(stored)
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            *("-v", "error", "-display_rotation", "90", "-i", stored, "-c", "copy", phone),
+        ],
+        check=True,
+    )
+
+    seq = extract_pose(phone)
+
+    assert (seq.width, seq.height) == (240, 320)

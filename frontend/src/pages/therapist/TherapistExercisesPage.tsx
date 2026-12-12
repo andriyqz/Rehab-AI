@@ -18,6 +18,7 @@ import { deleteUploadedVideo, uploadVideo } from '../../api/uploads'
 import { getErrorMessage } from '../../lib/errorMessage'
 import { useRefreshOnEntry } from '../../lib/useCachedResource'
 import { useVideoPreview } from '../../lib/useVideoPreview'
+import { useKeepWork } from '../../lib/workInProgress'
 import { ExerciseForm } from './ExerciseForm'
 import { ExerciseLibrary } from './ExerciseLibrary'
 import { HiddenExercises } from './HiddenExercises'
@@ -75,6 +76,7 @@ export function TherapistExercisesPage() {
   const [videoError, setVideoError] = useState<string | null>(null)
   const [bodyParts, setBodyParts] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  useKeepWork(busy)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)

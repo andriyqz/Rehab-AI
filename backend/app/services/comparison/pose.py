@@ -20,6 +20,9 @@ def extract_pose(video_path: str) -> PoseSequence:
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise ValueError(f"Cannot open video: {video_path}")
+    # Phones store an upright video sideways with a note to turn it. OpenCV ignores the note by
+    # default: the person would be analysed lying on their side.
+    cap.set(cv2.CAP_PROP_ORIENTATION_AUTO, 1)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     if np.isnan(fps):
         fps = 30.0

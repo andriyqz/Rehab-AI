@@ -61,8 +61,16 @@ function meanLuminance(
   return total / (data.length / 4)
 }
 
-function toPoseSample(result: PoseLandmarkerResult, luminance: number): PoseSample {
-  return { ...pickPatientPose(result.landmarks), meanLuminance: luminance }
+function toPoseSample(
+  result: PoseLandmarkerResult,
+  luminance: number,
+  video: HTMLVideoElement,
+): PoseSample {
+  return {
+    ...pickPatientPose(result.landmarks),
+    meanLuminance: luminance,
+    aspect: video.videoHeight > 0 ? video.videoWidth / video.videoHeight : undefined,
+  }
 }
 
 export function usePoseAssistant({
@@ -185,7 +193,7 @@ export function usePoseAssistant({
             slowFrames = 0
           }
           const luminance = meanLuminance(video, context, canvas.width, canvas.height)
-          samples.push(toPoseSample(result, luminance))
+          samples.push(toPoseSample(result, luminance, video))
           if (samples.length > POSE_RULES.historyFrames) samples.shift()
           setStored({
             stream,
