@@ -120,6 +120,16 @@ export function LockIcon(props: IconProps) {
   )
 }
 
+export function WifiOffIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m3 3 18 18" />
+      <path d="M5 12.5a10 10 0 0 1 4.2-2.4M2 9a15 15 0 0 1 4.6-2.9M10.4 5a15 15 0 0 1 11.6 4M14.3 10.3a10 10 0 0 1 4.7 2.2M8.5 16a5 5 0 0 1 7 0" />
+      <path d="M12 19.5h.01" />
+    </IconBase>
+  )
+}
+
 export function LogoutIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -230,22 +240,6 @@ export function TagIcon(props: IconProps) {
     <IconBase {...props}>
       <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
       <circle cx="7.5" cy="7.5" r="1.5" />
-    </IconBase>
-  )
-}
-
-export function MenuIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="M4 7h16M4 12h16M4 17h16" />
-    </IconBase>
-  )
-}
-
-export function CloseIcon(props: IconProps) {
-  return (
-    <IconBase {...props}>
-      <path d="m6 6 12 12M18 6 6 18" />
     </IconBase>
   )
 }

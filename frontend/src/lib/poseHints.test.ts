@@ -100,6 +100,21 @@ describe('assessPoseWindow', () => {
     expect(assessPoseWindow([sample({ landmarks })], []).hints).toContain('Зробіть крок назад.')
   })
 
+  it('recognises a patient standing sideways in the tall picture of an upright phone', () => {
+    const landmarks = [...sample().landmarks!]
+    landmarks[0] = { x: 0.65, y: 0.15, visibility: 1 }
+    // Slightly apart, as always: a share of the width looks three times larger in a tall picture.
+    landmarks[11] = { x: 0.55, y: 0.3, visibility: 1 }
+    landmarks[12] = { x: 0.47, y: 0.3, visibility: 1 }
+    landmarks[23] = { x: 0.52, y: 0.55, visibility: 1 }
+    landmarks[24] = { x: 0.5, y: 0.55, visibility: 1 }
+    landmarks[16] = { ...landmarks[16], x: 0.98 }
+
+    expect(assessPoseWindow([sample({ landmarks, aspect: 9 / 16 })], []).hints).toContain(
+      'Зробіть крок назад.',
+    )
+  })
+
   it('is not bothered by a single frame with a ghost person, no person or a dark flicker', () => {
     const frames = Array.from({ length: POSE_RULES.historyFrames }, () => sample())
     frames[3] = sample({ poseCount: 2 })

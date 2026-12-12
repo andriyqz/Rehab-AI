@@ -1819,7 +1819,7 @@ describe('Shared account data', () => {
       <AuthProvider>
         <MemoryRouter initialEntries={['/profile']}>
           <TherapistQuestionsProvider>
-            <AppSidebar open={false} onClose={() => undefined} />
+            <AppSidebar />
             <ProfilePage />
           </TherapistQuestionsProvider>
         </MemoryRouter>
@@ -2028,7 +2028,7 @@ describe('Therapist questions', () => {
     })
     renderWithAuth(
       <TherapistQuestionsProvider>
-        <AppSidebar open={false} onClose={() => undefined} />
+        <AppSidebar />
         <NeedsAttentionSection />
       </TherapistQuestionsProvider>,
       createAuth({ authenticated: true, role: 'therapist' }),

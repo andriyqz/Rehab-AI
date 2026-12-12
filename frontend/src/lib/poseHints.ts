@@ -46,6 +46,8 @@ export interface PoseSample {
   poseCount: number
   landmarks: readonly PoseLandmark[] | null
   meanLuminance: number
+  /** Width / height of the picture; a phone held upright gives a narrow one. */
+  aspect?: number
 }
 
 export interface PoseAssessment {
@@ -146,12 +148,14 @@ function hiddenPartHint(samples: readonly PoseSample[], bodyPart: string): strin
     : phrase('position.parts_together')
 }
 
+const WIDE_ASPECT = 16 / 9
+
 /**
  * Where to step when the body is cut by the left or right edge of the picture. The picture is
  * what the camera sees, so its left is the patient's right when they face the camera; sideways,
  * the edge they face is "forward".
  */
-function stepHint(landmarks: readonly PoseLandmark[]): string | null {
+function stepHint(landmarks: readonly PoseLandmark[], aspect = WIDE_ASPECT): string | null {
   const visible = BODY_FRAME_LANDMARKS.filter((index) => isLandmarkVisible(landmarks, index))
   if (visible.length === 0) return null
   const xs = visible.map((index) => landmarks[index].x)
@@ -162,7 +166,9 @@ function stepHint(landmarks: readonly PoseLandmark[]): string | null {
 
   const leftShoulder = landmarks[11]
   const rightShoulder = landmarks[12]
-  const shoulderWidth = Math.abs(leftShoulder.x - rightShoulder.x)
+  // Positions are shares of the width and of the height. The limits below are for a wide
+  // picture, so a width in a narrow one is first converted to it.
+  const shoulderWidth = (Math.abs(leftShoulder.x - rightShoulder.x) * aspect) / WIDE_ASPECT
   const torso = Math.abs(
     (leftShoulder.y + rightShoulder.y) / 2 - (landmarks[23].y + landmarks[24].y) / 2,
   )
@@ -255,7 +261,10 @@ export function assessPoseWindow(
   )
   if (clearFramePct < POSE_RULES.minValidPct) {
     const latest = [...samples].reverse().find((sample) => sample.landmarks !== null)
-    hints.push((latest?.landmarks && stepHint(latest.landmarks)) ?? phrase('position.whole_frame'))
+    hints.push(
+      (latest?.landmarks && stepHint(latest.landmarks, latest.aspect)) ??
+        phrase('position.whole_frame'),
+    )
   }
 
   const heights = samples

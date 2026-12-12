@@ -94,7 +94,8 @@
   display: block;
   width: 100%;
   max-height: 70vh;
-  aspect-ratio: 16 / 9;
+  /* The shape of the video itself: a phone held upright records a tall one. */
+  aspect-ratio: auto 16 / 9;
   object-fit: contain;
   background: #102a43;
 }
@@ -286,7 +287,8 @@
   display: block;
   width: 100%;
   max-height: 60vh;
-  aspect-ratio: 16 / 9;
+  /* The shape of the video itself: a phone held upright records a tall one. */
+  aspect-ratio: auto 16 / 9;
   object-fit: contain;
   background: #102a43;
 }

@@ -77,6 +77,14 @@ export function VideoRecorder({
     }
   }, [stream])
 
+  // On a phone the picture is as tall as the screen, so bring all of it into view.
+  useEffect(() => {
+    if (!videoReady || !window.matchMedia?.('(max-width: 680px)').matches) return
+    liveRef.current
+      ?.closest('.video-recorder')
+      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [videoReady])
+
   useEffect(() => {
     if (!stream) {
       autoStartRequested.current = false

@@ -263,10 +263,6 @@
   padding: 0 8px 26px;
 }
 
-.sidebar .sidebar__close {
-  display: none;
-}
-
 .sidebar-nav {
   display: grid;
   gap: 5px;
@@ -372,12 +368,60 @@
   color: var(--primary);
 }
 
-.sidebar-scrim {
+.mobile-bar,
+.bottom-nav {
   display: none;
 }
 
-.mobile-bar {
-  display: none;
+.bottom-nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: var(--bottom-nav-height);
+  color: var(--muted);
+  font-size: 0.69rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.bottom-nav__icon {
+  position: relative;
+  display: grid;
+  width: 52px;
+  height: 28px;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 1.35rem;
+  transition: background-color 0.18s ease;
+}
+
+.bottom-nav__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottom-nav__link--active {
+  color: var(--primary-strong);
+}
+
+.bottom-nav__link--active .bottom-nav__icon {
+  background: var(--primary-soft);
+}
+
+.bottom-nav__icon .nav-badge {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 0.66rem;
 }
 
 .icon-button {
@@ -403,8 +447,12 @@
   }
 }
 
-/* Below 900px the sidebar turns into a drawer opened from the top bar. */
+/* Below 900px the bottom menu takes the place of the sidebar. */
 @media (max-width: 900px) {
+  .sidebar {
+    display: none;
+  }
+
   .app-layout__content {
     margin-left: 0;
   }
@@ -415,46 +463,51 @@
     z-index: 30;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    min-height: 68px;
-    padding: 0 16px 0 20px;
+    min-height: calc(60px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0
+      calc(16px + env(safe-area-inset-left));
     border-bottom: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
 
-  .sidebar {
-    transform: translateX(-105%);
-    transition: transform 0.22s ease;
-  }
-
-  .sidebar--open {
-    transform: translateX(0);
-  }
-
-  .sidebar .sidebar__close {
-    display: inline-grid;
-  }
-
-  .sidebar-scrim {
+  .bottom-nav {
     position: fixed;
-    inset: 0;
-    z-index: 35;
-    display: block;
-    background: rgba(16, 42, 67, 0.4);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.22s ease;
-  }
-
-  .sidebar-scrim--visible {
-    opacity: 1;
-    pointer-events: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--border);
+    background: #fff;
+    box-shadow: 0 -5px 24px rgba(16, 42, 67, 0.05);
   }
 
   .workspace-main {
-    padding: 26px 20px 56px;
+    padding: 26px 20px calc(var(--bottom-nav-height) + 32px + env(safe-area-inset-bottom));
+  }
+
+  .app-layout--focused .workspace-main {
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+
+  /* The whole screen for the camera: the bar scrolls away with the page. */
+  .app-layout--focused .mobile-bar {
+    position: static;
+  }
+
+  /* Pulling down reloads the page in a phone browser: not while recording. */
+  html:has(.app-layout--focused) {
+    overscroll-behavior-y: contain;
+  }
+
+  /* A focused field or link is never left under the bars. */
+  html:has(.bottom-nav) {
+    scroll-padding-top: 76px;
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + 16px);
   }
 }
 
@@ -487,7 +540,9 @@
   }
 
   .workspace-main {
-    padding: 22px 16px 48px;
+    padding-top: 22px;
+    padding-right: 16px;
+    padding-left: 16px;
   }
 }
 

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5f9fc" />
+    <title>Немає інтернету — AIRehab</title>
+    <!-- Everything is inline: without the internet nothing else can be loaded. -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: grid;
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        padding: 24px 16px;
+        place-items: center;
+        color: #102a43;
+        background: #f4f8fb;
+        font:
+          16px/1.6 'Segoe UI',
+          system-ui,
+          -apple-system,
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        width: 100%;
+        max-width: 640px;
+        padding: 30px 22px;
+        border: 1px solid #dbe7ef;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: 0 14px 40px rgba(16, 42, 67, 0.08);
+      }
+      svg {
+        display: block;
+        width: 66px;
+        margin: 0 auto 22px;
+      }
+      h1 {
+        margin: 0 0 14px;
+        font-size: 1.7rem;
+        line-height: 1.16;
+        letter-spacing: -0.025em;
+      }
+      p {
+        margin: 0 auto 24px;
+        max-width: 480px;
+        color: #40566b;
+      }
+      a {
+        display: block;
+        padding: 12px 20px;
+        border-radius: 12px;
+        color: #fff;
+        background: #1266a6;
+        font-weight: 700;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#1266a6" />
+            <stop offset="1" stop-color="#0e9f8f" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="18" fill="url(#g)" />
+        <path
+          d="M14 33h8l4-11 7 22 5-14 3 7h9"
+          fill="none"
+          stroke="#fff"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <h1>Немає інтернету</h1>
+      <p>Не вдалося з’єднатися з AIRehab. Перевірте Wi-Fi або мобільний інтернет.</p>
+      <a href="">Спробувати ще раз</a>
+    </main>
+  </body>
+</html>

@@ -1,11 +1,10 @@
-import { useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation, useMatch } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { AppSidebar } from '../components/AppSidebar'
+import { BottomNav } from '../components/BottomNav'
 import { Brand } from '../components/Brand'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
-import { MenuIcon } from '../components/Icons'
 
 /** Pages that render their own full-screen split layout without site chrome. */
 const STANDALONE_PATHS = [
@@ -25,31 +24,25 @@ function SkipLink() {
 }
 
 function WorkspaceLayout() {
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Nothing to tap by accident while the patient records an exercise.
+  const focused = useMatch('/patient/exercises/:assignmentId/execute') !== null
 
   return (
-    <div className="app-layout">
+    <div className={focused ? 'app-layout app-layout--focused' : 'app-layout'}>
       <SkipLink />
-      <AppSidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <AppSidebar />
 
       <div className="app-layout__content">
         <header className="mobile-bar">
           <Brand />
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Відкрити меню"
-            aria-expanded={menuOpen}
-          >
-            <MenuIcon />
-          </button>
         </header>
 
         <main className="workspace-main" id="main-content">
           <Outlet />
         </main>
       </div>
+
+      {!focused && <BottomNav />}
     </div>
   )
 }
