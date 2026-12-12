@@ -4,6 +4,7 @@ import { ProtectedRoute } from '../auth/ProtectedRoute'
 import { ErrorPage } from '../pages/ErrorPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ProfilePage } from '../pages/profile/ProfilePage'
+import { DownloadPage } from '../pages/DownloadPage'
 import { PricingPage } from '../pages/PricingPage'
 
 import { PatientDashboardPage } from '../pages/patient/PatientDashboardPage'
@@ -68,6 +69,10 @@ export const router = createBrowserRouter([
       {
         path: 'pricing',
         element: <PricingPage />,
+      },
+      {
+        path: 'download',
+        element: <DownloadPage />,
       },
       {
         path: 'profile',

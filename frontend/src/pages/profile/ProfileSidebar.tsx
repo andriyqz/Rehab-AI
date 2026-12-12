@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { UserProfile } from '../../api/auth'
-import { LogoutIcon, ShieldCheckIcon, TagIcon } from '../../components/Icons'
+import { DownloadIcon, LogoutIcon, ShieldCheckIcon, TagIcon } from '../../components/Icons'
 import { RoleBadge } from '../../components/RoleBadge'
+import { readAndroidVersion } from '../../lib/androidApp'
 import { getInitials, getRoleDescription } from '../../lib/profile'
 
 interface ProfileSidebarProps {
@@ -20,6 +22,7 @@ export function ProfileSidebar({
   onLogout,
 }: ProfileSidebarProps) {
   const initials = getInitials(displayName)
+  const [inApp] = useState(() => readAndroidVersion() !== null)
 
   return (
     <aside className="profile-sidebar">
@@ -58,6 +61,13 @@ export function ProfileSidebar({
           <Link to="/pricing" className="button button--ghost button--block session-card__pricing">
             <TagIcon aria-hidden="true" />
             Тарифи
+          </Link>
+        )}
+
+        {!inApp && (
+          <Link to="/download" className="button button--ghost button--block">
+            <DownloadIcon aria-hidden="true" />
+            Додаток для телефона
           </Link>
         )}
 

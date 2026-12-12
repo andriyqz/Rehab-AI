@@ -1,0 +1,58 @@
+.download {
+  padding: 8px 0 48px;
+}
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.download-card h2,
+.download-card p {
+  margin: 0;
+}
+
+.download-card p {
+  color: var(--text-soft);
+}
+
+.download-card h2 {
+  font-size: 1.35rem;
+}
+
+.download-card ol {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 10px;
+  padding-left: 20px;
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.download-card .download-card__note {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.download-card--qr img {
+  align-self: center;
+}
+
+@media (max-width: 900px) {
+  .download-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* This is the phone already. */
+  .download-card--qr {
+    display: none;
+  }
+}

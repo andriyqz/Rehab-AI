@@ -344,6 +344,8 @@ EC2 → Snapshots, якщо вони більше не потрібні. State-�
 ## Що входить до стеку
 
 - `frontend` — збірка Vite у nginx, SPA fallback. Див. [`frontend/README.md`](frontend/README.md).
+- `mobile` — додаток для Android, який відкриває сайт на весь екран; у Compose не входить. Див.
+  [`mobile/README.md`](mobile/README.md).
 - `backend` — FastAPI + Uvicorn. Під час старту застосовує міграції БД
   (`alembic upgrade head`). Див. [`backend/README.md`](backend/README.md); створення міграції
   описано в розділі [«Міграції БД»](backend/README.md#міграції-бд-alembic).

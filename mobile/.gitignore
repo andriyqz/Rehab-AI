@@ -1,0 +1,7 @@
+# The signing key and its password. Never commit them: whoever has them can publish an
+# "update" that phones accept as ours.
+/signing/
+/out/
+.gradle/
+build/
+local.properties

@@ -1,0 +1,7 @@
+signing
+out
+.gradle
+build
+app/build
+*.md
+*.sh

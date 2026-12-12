@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">AIRehab</string>
+
+    <!-- The same colours as in frontend/public/manifest.json. -->
+    <color name="bar">#F5F9FC</color>
+    <color name="background">#F4F8FB</color>
+    <color name="white">#FFFFFF</color>
+
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:statusBarColor">@color/bar</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
