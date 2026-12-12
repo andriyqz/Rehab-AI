@@ -46,6 +46,12 @@ export interface Assignment {
   repetitions: number
   starts_on: string
   status: AssignmentStatus
+  /** Who assigned it: only they may change or cancel it. */
+  therapist_id: string | null
+  /** Set while the plan is on hold because the patient is archived. */
+  paused_on: string | null
+  /** Present in lists; the library leaves out hidden and other therapists' exercises. */
+  exercise_name?: string
 }
 
 export interface Invitation {

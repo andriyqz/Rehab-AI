@@ -113,6 +113,11 @@
   font-size: 0.68rem;
 }
 
+.exercise-assignment-groups {
+  display: grid;
+  gap: 28px;
+}
+
 .exercise-list {
   display: flex;
   flex-direction: column;

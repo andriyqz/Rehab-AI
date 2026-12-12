@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String, JSON
+from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, String, JSON, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.statuses import AssignmentStatus
@@ -61,8 +61,25 @@ class Assignment(Base):
         nullable=False,
     )
 
+    # Set while the therapist has the patient archived: the plan stands still from this day
+    # and goes on when the patient is restored.
+    paused_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Earlier pauses as ["2026-12-01", "2026-12-08"]: first day paused, day the plan went on.
+    pauses: Mapped[list[list[str]]] = mapped_column(
+        JSON,
+        default=list,
+        server_default=text("'[]'"),
+        nullable=False,
+    )
+    # From this day on the plan no longer asks for sessions.
+    cancelled_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
     patient = relationship("Patient", back_populates="assignments")
     exercise = relationship("Exercise", back_populates="assignments")
     exercise_version = relationship("ExerciseVersion")
     therapist = relationship("User", foreign_keys=[therapist_id])
     sessions = relationship("TrainingSession", back_populates="assignment")
+
+    @property
+    def exercise_name(self) -> str:
+        return self.exercise.name

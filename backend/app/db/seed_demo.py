@@ -21,11 +21,15 @@ DEMO_VIDEO_KEY_STEM = f"videos/{DEMO_DOCTOR_ID}/c306c013d980401eb147650f00a92898
 DEMO_VIDEO_DIR = BACKEND_DIR / "demo"
 
 
-def _local_demo_video(filename: str) -> tuple[Path, str]:
+def _local_demo_video(filename: str) -> tuple[Path, str] | None:
+    """The demo video and its type, or None when there is no such file: videos are not kept in
+    git, so a fresh clone starts without one."""
     directory = DEMO_VIDEO_DIR.resolve()
     path = (directory / filename).resolve()
-    if not path.is_relative_to(directory) or not path.is_file():
-        raise ValueError("DEMO_VIDEO_FILE must point to an existing file in backend/demo.")
+    if not path.is_relative_to(directory):
+        raise ValueError("DEMO_VIDEO_FILE must be a file inside DEMO_VIDEO_DIR.")
+    if not path.is_file():
+        return None
 
     suffix = path.suffix.lower().removeprefix(".")
     content_type = next(
@@ -87,9 +91,15 @@ def main() -> None:
         if doctor.email == patient_user.email:
             raise ValueError("DEMO_DOCTOR_EMAIL and DEMO_PATIENT_EMAIL must be different")
 
-        video_path, content_type = _local_demo_video(filename)
-        extension = storage.ALLOWED_CONTENT_TYPES[content_type]
-        video_key = f"{DEMO_VIDEO_KEY_STEM}.{extension}"
+        video = _local_demo_video(filename)
+        video_key = None
+        if video is not None:
+            video_key = f"{DEMO_VIDEO_KEY_STEM}.{storage.ALLOWED_CONTENT_TYPES[video[1]]}"
+        else:
+            print(
+                f"WARNING: no file {filename!r} in DEMO_VIDEO_DIR, so the demo exercise has no "
+                "reference video. Upload one as the demo doctor."
+            )
         patient = Patient(user=patient_user, therapists=[doctor])
         exercise = Exercise(
             name="Демонстраційна вправа",
@@ -116,8 +126,10 @@ def main() -> None:
         )
         db.flush()
         # Commit only once the video exists. A retry uses the same object key.
-        with video_path.open("rb") as video:
-            storage.upload_video(video_key, video, content_type)
+        if video is not None:
+            path, content_type = video
+            with path.open("rb") as content:
+                storage.upload_video(video_key, content, content_type)
 
 
 if __name__ == "__main__":

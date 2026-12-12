@@ -99,7 +99,7 @@ def test_archived_patient_question_history_stays_readable(
     assert _ids(history) == [asked.json()["id"]]
 
 
-def test_archive_cancels_only_this_therapists_active_assignments(
+def test_archive_pauses_only_this_therapists_active_assignments(
     api, login, therapist, other_therapist, patient_user, seed_patient, seed_assignment,
     db_session,
 ):
@@ -113,14 +113,14 @@ def test_archive_cancels_only_this_therapists_active_assignments(
     assert _archive(api, patient).status_code == 204
 
     db_session.expire_all()
-    statuses = {
-        item.id: item.status
+    states = {
+        item.id: (item.status, item.paused_on)
         for item in db_session.query(Assignment).filter(Assignment.patient_id == patient.id)
     }
-    assert statuses == {
-        active.id: "cancelled",
-        completed.id: "completed",
-        foreign.id: "active",
+    assert states == {
+        active.id: ("active", app_today()),
+        completed.id: ("completed", None),
+        foreign.id: ("active", None),
     }
 
 

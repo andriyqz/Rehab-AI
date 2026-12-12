@@ -1,4 +1,4 @@
-FROM python:3.12.13-slim-bookworm
+FROM python:3.12.13-slim-bookworm AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -14,6 +14,15 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir .
+
+# Only for `docker compose run backend-test`, which mounts the repository over it.
+FROM base AS test
+
+RUN pip install --no-cache-dir ".[dev]"
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+# Last, so it is the stage that is built and deployed by default.
+FROM base AS runtime
 
 COPY alembic.ini ./
 COPY alembic ./alembic

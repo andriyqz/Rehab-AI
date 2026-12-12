@@ -45,6 +45,8 @@ export interface PatientAssignment {
   weekdays: number[]
   starts_on: string
   status: AssignmentStatus
+  /** Set while the plan is on hold because the therapist archived the patient. */
+  paused_on: string | null
   exercise: PatientExercise
   sessions: PatientSession[]
   /** What the patient may do today; the server decides from the plan's schedule. */

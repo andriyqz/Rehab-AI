@@ -34,4 +34,7 @@ export const MOCK_ASSIGNMENT: Assignment = {
   repetitions: 12,
   starts_on: '2026-10-01',
   status: 'active',
+  therapist_id: 'mock-therapist-1',
+  paused_on: null,
+  exercise_name: MOCK_EXERCISE.name,
 }

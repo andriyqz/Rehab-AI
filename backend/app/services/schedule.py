@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.statuses import AssignmentStatus
 from app.core.timezones import app_today, day_bounds
 from app.models.assignment import Assignment
 from app.models.session import TrainingSession
@@ -15,12 +16,44 @@ def last_day(assignment: Assignment) -> date:
     return assignment.starts_on + timedelta(days=assignment.duration_weeks * 7 - 1)
 
 
+def is_paused(assignment: Assignment) -> bool:
+    """True while the plan stands still because the therapist archived the patient."""
+    return assignment.status == AssignmentStatus.ACTIVE.value and assignment.paused_on is not None
+
+
+def _is_suspended(assignment: Assignment, day: date) -> bool:
+    """True if the plan was paused or already cancelled on this day."""
+    if assignment.cancelled_on is not None and day >= assignment.cancelled_on:
+        return True
+    if assignment.paused_on is not None and day >= assignment.paused_on:
+        return True
+    return any(
+        date.fromisoformat(first) <= day < date.fromisoformat(resumed)
+        for first, resumed in assignment.pauses or []
+    )
+
+
 def is_session_day(assignment: Assignment, day: date) -> bool:
-    """True if the plan asks for a session on this day (within its dates and weekdays)."""
+    """True if the plan asks for a session on this day (within its dates and weekdays, and not
+    while it was paused or after it was cancelled)."""
     return (
         assignment.starts_on <= day <= last_day(assignment)
         and day.weekday() in assignment.weekdays
+        and not _is_suspended(assignment, day)
     )
+
+
+def resume(assignment: Assignment, today: date) -> None:
+    """End the pause: the days it covered are not counted as missed, the plan's dates stay."""
+    if assignment.paused_on is None:
+        return
+    if assignment.paused_on < today:
+        # A new list, so SQLAlchemy sees the JSON column change.
+        assignment.pauses = [
+            *(assignment.pauses or []),
+            [assignment.paused_on.isoformat(), today.isoformat()],
+        ]
+    assignment.paused_on = None
 
 
 def planned_session_count(assignment: Assignment) -> int:
@@ -59,6 +92,8 @@ def assignments_done_on(db: Session, assignment_ids: list[UUID], day: date) -> s
 
 def require_session_today(db: Session, assignment: Assignment) -> None:
     """A patient may only do an assignment on a day it is scheduled, once that day."""
+    if is_paused(assignment):
+        raise HTTPException(status_code=409, detail="The assignment is paused")
     today = app_today()
     if not is_session_day(assignment, today):
         raise HTTPException(status_code=409, detail="The assignment is not scheduled for today")

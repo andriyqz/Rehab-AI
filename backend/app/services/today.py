@@ -62,13 +62,15 @@ def get_today(db: Session, user: User) -> TodayRead:
     )
     patients = {item.patient_id: item.patient for item in assignments}
 
+    planned_today = [item for item in assignments if is_session_day(item, today)]
+    done_today = assignments_done_on(db, [item.id for item in planned_today], today)
+    # A plan whose last session was done today is already completed, yet it belongs to today.
     due_today = [
         item
-        for item in assignments
-        if item.status == AssignmentStatus.ACTIVE.value and is_session_day(item, today)
+        for item in planned_today
+        if item.status == AssignmentStatus.ACTIVE.value or item.id in done_today
     ]
     due_yesterday = [item for item in assignments if is_session_day(item, yesterday)]
-    done_today = assignments_done_on(db, [item.id for item in due_today], today)
     done_yesterday = assignments_done_on(db, [item.id for item in due_yesterday], yesterday)
 
     # When each patient last finished something today.

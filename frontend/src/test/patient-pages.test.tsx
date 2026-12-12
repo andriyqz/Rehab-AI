@@ -162,6 +162,18 @@ function createAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue
   }
 }
 
+/** The doctor who assigned MOCK_ASSIGNMENT. */
+const MOCK_DOCTOR: UserProfile = {
+  id: 'mock-therapist-1',
+  email: 'doctor@example.com',
+  role: 'therapist',
+  is_active: true,
+  first_name: 'Ірина',
+  last_name: 'Мельник',
+  date_of_birth: null,
+  email_confirmed: true,
+}
+
 function LocationDisplay() {
   const location = useLocation()
   return (
@@ -251,6 +263,7 @@ const emptyHistory: PatientHistory = {
 
 const patientAssignment: PatientAssignment = {
   id: 'assignment-1',
+  paused_on: null,
   patient_id: 'patient-1',
   exercise_id: 'exercise-1',
   repetitions: 12,
@@ -1541,11 +1554,13 @@ describe('Local assignment dates', () => {
 
     await act(async () => {
       render(
-        <MemoryRouter initialEntries={[`/therapist/patients/${MOCK_PATIENT.id}`]}>
-          <Routes>
-            <Route path="/therapist/patients/:patientId" element={<TherapistPatientPage />} />
-          </Routes>
-        </MemoryRouter>,
+        <AuthContext.Provider value={createAuth({ user: MOCK_DOCTOR })}>
+          <MemoryRouter initialEntries={[`/therapist/patients/${MOCK_PATIENT.id}`]}>
+            <Routes>
+              <Route path="/therapist/patients/:patientId" element={<TherapistPatientPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>,
       )
     })
 
@@ -1577,11 +1592,13 @@ describe('Local assignment dates', () => {
 describe('Archiving a patient', () => {
   const renderPatientPage = () =>
     render(
-      <MemoryRouter initialEntries={[`/therapist/patients/${MOCK_PATIENT.id}`]}>
-        <Routes>
-          <Route path="/therapist/patients/:patientId" element={<TherapistPatientPage />} />
-        </Routes>
-      </MemoryRouter>,
+      <AuthContext.Provider value={createAuth({ user: MOCK_DOCTOR })}>
+        <MemoryRouter initialEntries={[`/therapist/patients/${MOCK_PATIENT.id}`]}>
+          <Routes>
+            <Route path="/therapist/patients/:patientId" element={<TherapistPatientPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
     )
 
   beforeEach(() => {
@@ -1590,11 +1607,13 @@ describe('Archiving a patient', () => {
     vi.mocked(getPatientHistory).mockRejectedValue(new ApiError('No history', 'not-found', 404))
   })
 
-  it('archives the patient, cancels active plans and blocks new assignments', async () => {
+  it('archives the patient, pauses active plans and blocks new assignments', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(getPatient).mockResolvedValue(MOCK_PATIENT)
-    vi.mocked(listAssignments).mockResolvedValue([{ ...MOCK_ASSIGNMENT, status: 'active' }])
+    vi.mocked(listAssignments)
+      .mockResolvedValueOnce([MOCK_ASSIGNMENT])
+      .mockResolvedValue([{ ...MOCK_ASSIGNMENT, paused_on: '2026-12-12' }])
     vi.mocked(archivePatient).mockResolvedValue(undefined)
 
     renderPatientPage()
@@ -1602,9 +1621,12 @@ describe('Archiving a patient', () => {
 
     expect(archivePatient).toHaveBeenCalledWith(MOCK_PATIENT.id)
     expect(
-      await screen.findByText('Пацієнта архівовано. Активні призначення скасовано.'),
+      await screen.findByText('Пацієнта архівовано. Ваші активні призначення призупинено.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('· стан: cancelled')).toBeInTheDocument()
+    expect(await screen.findByText('Призупинене')).toBeInTheDocument()
+    // The statistics no longer count the days on hold, so they are loaded again.
+    await waitFor(() => expect(getPatientHistory).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: /^Змінити/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Відновити пацієнта' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Призначити план' })).not.toBeInTheDocument()
   })
@@ -1615,7 +1637,9 @@ describe('Archiving a patient', () => {
       ...MOCK_PATIENT,
       archived_at: '2026-11-20T10:00:00Z',
     })
-    vi.mocked(listAssignments).mockResolvedValue([])
+    vi.mocked(listAssignments)
+      .mockResolvedValueOnce([{ ...MOCK_ASSIGNMENT, paused_on: '2026-11-20' }])
+      .mockResolvedValue([MOCK_ASSIGNMENT])
     vi.mocked(restorePatient).mockResolvedValue(undefined)
 
     renderPatientPage()
@@ -1627,6 +1651,54 @@ describe('Archiving a patient', () => {
 
     expect(restorePatient).toHaveBeenCalledWith(MOCK_PATIENT.id)
     expect(await screen.findByRole('button', { name: 'Призначити план' })).toBeInTheDocument()
+    expect(await screen.findByText('Активне')).toBeInTheDocument()
+  })
+})
+
+describe('Assignments of a patient that are not simply active', () => {
+  const renderExercises = (items: PatientAssignment[]) => {
+    vi.mocked(listPatientAssignments).mockResolvedValue(items)
+    vi.mocked(listMyHelpRequests).mockResolvedValue([])
+    renderPatientPage('/patient/exercises', null)
+    return userEvent.setup()
+  }
+  const idle = { scheduled_today: false, done_today: false, next_session_on: null }
+
+  it('keeps a paused plan with its explanation and without a start button', async () => {
+    const user = renderExercises([{ ...patientAssignment, ...idle, paused_on: '2026-12-01' }])
+
+    expect(await screen.findByText(/Лікар призупинив ваш план/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Усі призначення' }))
+
+    expect(screen.getByRole('heading', { name: 'Призупинені' })).toBeInTheDocument()
+    expect(screen.getByText(patientAssignment.exercise.name)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Виконати вправу/ })).not.toBeInTheDocument()
+  })
+
+  it('says on the dashboard that the plan is on hold', async () => {
+    vi.mocked(listPatientAssignments).mockResolvedValue([
+      { ...patientAssignment, ...idle, paused_on: '2026-12-01' },
+    ])
+    renderPatientPage('/patient', null)
+
+    expect(await screen.findByRole('heading', { name: 'Ваш план призупинено' })).toBeInTheDocument()
+    expect(screen.getByText(/0 активних призначень · 1 призупинено/)).toBeInTheDocument()
+  })
+
+  it('keeps the last session of a plan on today’s list until the day ends', async () => {
+    renderExercises([{ ...patientAssignment, ...idle, status: 'completed', done_today: true }])
+
+    expect(await screen.findByText(patientAssignment.exercise.name)).toBeInTheDocument()
+    expect(screen.getByText('Сьогодні виконано')).toBeInTheDocument()
+  })
+
+  it('shows a cancelled plan among the finished ones', async () => {
+    const user = renderExercises([{ ...patientAssignment, ...idle, status: 'cancelled' }])
+
+    await user.click(await screen.findByRole('tab', { name: 'Усі призначення' }))
+
+    expect(screen.getByRole('heading', { name: 'Завершені' })).toBeInTheDocument()
+    expect(screen.getByText('Скасоване')).toBeInTheDocument()
   })
 })
 
